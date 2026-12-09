@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -128,6 +129,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError, KeyError, subprocess.SubprocessError):
-        print("Skillz Shield could not complete; no passing result was issued.", file=sys.stderr)
+    except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
+        # Internal reason codes are fixed slugs; anything else is reduced to its type name.
+        message = str(error)
+        reason = message if isinstance(error, ValueError) and re.fullmatch(r"[a-z0-9-]{1,64}", message) else type(error).__name__
+        print(f"Skillz Shield could not complete ({reason}); no passing result was issued.", file=sys.stderr)
         sys.exit(2)

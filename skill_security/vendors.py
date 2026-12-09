@@ -110,38 +110,78 @@ def _validate(pins: dict) -> None:
         raise ValueError("vendor-fingerprint-mismatch")
 
 
+FALLBACK_RELEASES = 5
+
+
+class WheelUnavailable(ValueError):
+    """A stable release exists but its verified wheel has not been published."""
+
+
+def _stable(release: dict) -> str:
+    match = VERSION.fullmatch(release.get("tag_name", ""))
+    if not match or release.get("draft") or release.get("prerelease"):
+        raise ValueError("unsupported-release")
+    return match[1]
+
+
+def _engine(name: str, repo: str, release: dict) -> dict:
+    version = _stable(release)
+    if name == "cisco":
+        metadata = json.loads(fetch(f"https://pypi.org/pypi/cisco-ai-skill-scanner/{version}/json"))
+        wheels = [f for f in metadata["urls"] if _cisco_wheel(f["filename"], version) and not f["yanked"]]
+        if len(wheels) != 1:
+            raise WheelUnavailable("cisco-wheel-unavailable")
+        wheel_url, wheel_hash = wheels[0]["url"], wheels[0]["digests"]["sha256"]
+    else:
+        wheels = [f for f in release["assets"] if f["name"] == f"skillspector-{version}-py3-none-any.whl"]
+        if len(wheels) != 1:
+            raise WheelUnavailable("nvidia-wheel-unavailable")
+        wheel_url = wheels[0]["browser_download_url"]
+        wheel_hash = wheels[0].get("digest", "").removeprefix("sha256:")
+    if not HEX.fullmatch(wheel_hash):
+        raise ValueError("missing-wheel-digest")
+    commit = api(f"repos/{repo}/commits/{quote(release['tag_name'], safe='')}")["sha"]
+    if not SHA.fullmatch(commit):
+        raise ValueError("invalid-source-sha")
+    source = f"https://raw.githubusercontent.com/{repo}/{commit}"
+    lock = fetch(source + "/uv.lock")
+    project = fetch(source + "/pyproject.toml")
+    return {"repository": repo, "version": version, "source_sha": commit,
+            "wheel_url": wheel_url, "wheel_sha256": wheel_hash,
+            "lock_sha256": hashlib.sha256(lock).hexdigest(),
+            "project_sha256": hashlib.sha256(project).hexdigest()}
+
+
+def _resolve_engine(name: str, repo: str) -> dict:
+    """Pin the latest stable release; if its wheel is not published yet, fall back to
+    the newest of the few preceding stable releases that has one. Every other
+    provenance failure stays fatal."""
+    latest = api(f"repos/{repo}/releases/latest")
+    try:
+        return _engine(name, repo, latest)
+    except WheelUnavailable:
+        pass
+    releases = api(f"repos/{repo}/releases?per_page=20")
+    if not isinstance(releases, list):
+        raise ValueError("unsupported-release")
+    tried = 0
+    for release in releases:
+        if release.get("tag_name") == latest.get("tag_name") or release.get("draft") or release.get("prerelease"):
+            continue
+        if not VERSION.fullmatch(release.get("tag_name", "")):
+            continue
+        tried += 1
+        if tried > FALLBACK_RELEASES:
+            break
+        try:
+            return _engine(name, repo, release)
+        except WheelUnavailable:
+            continue
+    raise ValueError(f"{name}-wheel-unavailable")
+
+
 def resolve() -> dict:
-    engines = {}
-    for name, repo in VENDORS.items():
-        release = api(f"repos/{repo}/releases/latest")
-        match = VERSION.fullmatch(release["tag_name"])
-        if not match or release.get("draft") or release.get("prerelease"):
-            raise ValueError("unsupported-release")
-        version = match[1]
-        commit = api(f"repos/{repo}/commits/{quote(release['tag_name'], safe='')}")["sha"]
-        if not SHA.fullmatch(commit):
-            raise ValueError("invalid-source-sha")
-        source = f"https://raw.githubusercontent.com/{repo}/{commit}"
-        lock = fetch(source + "/uv.lock")
-        project = fetch(source + "/pyproject.toml")
-        if name == "cisco":
-            metadata = json.loads(fetch(f"https://pypi.org/pypi/cisco-ai-skill-scanner/{version}/json"))
-            wheels = [f for f in metadata["urls"] if _cisco_wheel(f["filename"], version) and not f["yanked"]]
-            if len(wheels) != 1:
-                raise ValueError("cisco-wheel-unavailable")
-            wheel_url, wheel_hash = wheels[0]["url"], wheels[0]["digests"]["sha256"]
-        else:
-            wheels = [f for f in release["assets"] if f["name"] == f"skillspector-{version}-py3-none-any.whl"]
-            if len(wheels) != 1:
-                raise ValueError("nvidia-wheel-unavailable")
-            wheel_url = wheels[0]["browser_download_url"]
-            wheel_hash = wheels[0].get("digest", "").removeprefix("sha256:")
-        if not HEX.fullmatch(wheel_hash):
-            raise ValueError("missing-wheel-digest")
-        engines[name] = {"repository": repo, "version": version, "source_sha": commit,
-                         "wheel_url": wheel_url, "wheel_sha256": wheel_hash,
-                         "lock_sha256": hashlib.sha256(lock).hexdigest(),
-                         "project_sha256": hashlib.sha256(project).hexdigest()}
+    engines = {name: _resolve_engine(name, repo) for name, repo in VENDORS.items()}
     identity = json.dumps(engines, sort_keys=True, separators=(",", ":")).encode()
     pins = {"schema": 1, "engines": engines, "fingerprint": hashlib.sha256(identity).hexdigest()}
     _validate(pins)
