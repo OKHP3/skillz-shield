@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "verified_at": "2026-12-09T05:57:12+00:00",
+  "verified_by": "https://github.com/OKHP3/skillz-shield/actions/runs/48239631583",
+  "engines": {
+    "cisco": {
+      "repository": "cisco-ai-defense/skill-scanner",
+      "version": "2.3.3",
+      "source_sha": "88da640e39d8620b49b31c36e2e45ad3ad8e9d08",
+      "wheel_url": "https://files.pythonhosted.org/packages/3a/7d/838fc81349206b34ff2c8a83498a6b74e181f153729e5bd2173301f5afe5/cisco_ai_skill_scanner-2.3.3-cp311.cp312.cp313.cp314-none-manylinux_2_17_x86_64.whl",
+      "wheel_sha256": "b4941d549e0dcbebdce5d5913a785aac356f9a1de3004207a19409c3fe1b5db0",
+      "lock_sha256": "5cde55f104b44b0e72e99e76f5facd1709f77754f32f3ca37cd47f7486c84f5b",
+      "project_sha256": "4dae63620aa57dffabcfcb4bea6e95fe5955646ee009177c47df7cb9156e729b"
+    },
+    "nvidia": {
+      "repository": "NVIDIA/SkillSpector",
+      "version": "2.13.8",
+      "source_sha": "d695bf06922eabf07ba2c4bc0c91d4af932c512a",
+      "wheel_url": "https://github.com/NVIDIA/SkillSpector/releases/download/v2.13.8/skillspector-2.13.8-py3-none-any.whl",
+      "wheel_sha256": "ad3e91a23830434d798cba46d3cf7b431990f64e6b7397939713305e55da1332",
+      "lock_sha256": "e41ed8e380d4e2bb83e92dc451a5f42c29798947c6cd11b1e68aa80a3b0ea664",
+      "project_sha256": "07cf203ad605d47943a6821d04c973b83585a247a66144e4685ea611426adcb2"
+    }
+  },
+  "fingerprint": "aa18fc45d2abf9f908ebfaa3909c251bd234dae2bf85046d5f90e06c06ad4777",
+  "upstream": {
+    "cisco": {
+      "latest_stable": "2.3.3",
+      "held_back": false
+    },
+    "nvidia": {
+      "latest_stable": "2.13.9",
+      "held_back": true
+    }
+  }
+}
