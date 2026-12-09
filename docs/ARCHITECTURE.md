@@ -191,10 +191,41 @@ A review record has this shape (all values shown are illustrative):
 }]}
 ```
 
+The ledger may also hold `occurrences`: line-level records for repeated,
+reviewed scanner noise, such as a rule that matches ordinary words. Each one
+covers one located blocker on one exact line of text, so an edit anywhere else
+in the package keeps it, and an edit to that line voids it. A blocked package
+passes review when either a package record matches it exactly or every located
+blocker has an occurrence record:
+
+```json
+{"schema":1,"reviews":[],"occurrences":[
+ {"kind":"finding","package":"community/example","engine":"nvidia","rule_id":"YR1","severity":"high",
+  "file":"SKILL.md","line":105,"line_sha256":"<sha256 of the line without its line ending>",
+  "expires":"2026-11-21","reviewer":"repository owner","rationale":"The word 'silently' in a usage rule, not malware."},
+ {"kind":"coverage_gap","package":"community/example","engine":"nvidia","reason_code":"static_parse_limit",
+  "file":"references/flowcharts.md","line":369,"line_sha256":"<sha256>",
+  "expires":"2026-11-21","reviewer":"repository owner","rationale":"Bounded parser stopped at a Mermaid arrow."}
+]}
+```
+
+The line digest is checked against the **scanned** commit, while the ledger is
+still read from the base commit. An occurrence record does not bind the vendor
+fingerprint: the same rule on the same unchanged line after a scanner upgrade is
+the same evidence. `scripts/propose_occurrence_reviews.py` drafts records from
+a report with an empty `reviewer`, which the policy rejects until a person signs.
+
+NVIDIA `static_parse_limit` exceptions are reviewable when located. The vendor's
+bounded parser could not resolve one expression, so its named static pattern
+analyzers are left partial on that file. Such a package passes review only when
+the partial analyzer work equals, analyzer by analyzer, what the located parse
+limits name, the partly inspected files are no more than the parse limits, and
+no file is uninspected, excluded, skipped, failed or unaccounted.
+
 The reviewer must inspect the source, not just copy the report. The action
 matches all located high/critical findings and all located NVIDIA
-`reference_missing` exceptions exactly, including a sanitized occurrence count
-when multiple reference exceptions share one line. A changed
+`reference_missing` and `static_parse_limit` exceptions exactly, including a
+sanitized occurrence count when multiple exceptions share one line. A changed
 package digest, vendor fingerprint, rule, severity, file, line, new finding,
 expired record, unlocated finding, truncated diagnostics, failed analyzer,
 uninspected file, other completeness reason, or missing review leaves the
