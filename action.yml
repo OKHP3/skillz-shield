@@ -1,5 +1,5 @@
 name: Skillz Shield
-description: Package-only Cisco and NVIDIA security scans with immutable per-run vendor pins
+description: Scan Agent Skills with Cisco Skill Scanner and NVIDIA SkillSpector together. Verified, pinned, self-updating.
 author: OverKill Hill P³
 branding:
   icon: shield

@@ -9,6 +9,15 @@ checks committed skill packages with [Cisco Skill Scanner](https://github.com/ci
 and [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector). It gives maintainers
 reviewable findings and makes missing analysis visible before they rely on a skill.
 
+- **Two independent engines, one verdict.** Cisco and NVIDIA analyze every changed
+  skill package; one `pass`, `review-required` or `incomplete` decision comes back.
+- **Pinned on every run.** Each scan locks the newest official releases to immutable
+  source commits, SHA-256-verified wheels and vendor dependency locks.
+- **Current without babysitting.** New scanner releases are verified with the real
+  engines within 6 hours; runtimes track the newest mainstream supported releases.
+- **Honest about gaps.** Anything that couldn't be fully analyzed stays `incomplete`,
+  never quietly green. No secrets, no model keys, and no submitted code executed.
+
 Its guiding phrase comes from [The MurderBird: What the Water Kept](https://overkillhill.com/writings/murderbird/):
 **“Find what doesn’t hold.”** [Skillz Forge](https://overkillhill.com/projects/skillz/)
 makes reusable capabilities discoverable; Shield examines their security risks.
@@ -45,9 +54,11 @@ usefulness, or maturity evaluation; NVIDIA SkillEvaluator is not included.
 ## Use in a skill repository
 
 Run on a disposable Ubuntu x86_64 GitHub-hosted runner with read-only permissions.
-Pin Shield to a full commit SHA, keep scan state outside the source checkout, and
-do not pass secrets to the scan. This example uses the released `v1.0.2` code;
-documentation on the main branch can describe changes awaiting the next release.
+Keep scan state outside the source checkout and do not pass secrets to the scan.
+The example uses the `v1.1.0` tag for readability. For supply-chain hardening,
+replace each `@v1.1.0` with the full commit SHA shown on the
+[release page](https://github.com/OKHP3/skillz-shield/releases/tag/v1.1.0); release
+tags are never moved.
 
 ```yaml
 name: Skillz Shield
@@ -72,7 +83,7 @@ jobs:
 
       - name: Select skill packages
         id: plan
-        uses: OKHP3/skillz-shield@b81aff7f323b47ae0747ff33571f3c9bc8ec60cb # v1.0.2
+        uses: OKHP3/skillz-shield@v1.1.0
         with:
           mode: plan
           state: ${{ runner.temp }}/skillz-shield-state
@@ -81,7 +92,7 @@ jobs:
 
       - name: Resolve current stable scanner releases
         if: steps.plan.outputs.scan == 'true'
-        uses: OKHP3/skillz-shield@b81aff7f323b47ae0747ff33571f3c9bc8ec60cb # v1.0.2
+        uses: OKHP3/skillz-shield@v1.1.0
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -90,21 +101,21 @@ jobs:
 
       - name: Install verified scanner environments
         if: steps.plan.outputs.scan == 'true'
-        uses: OKHP3/skillz-shield@b81aff7f323b47ae0747ff33571f3c9bc8ec60cb # v1.0.2
+        uses: OKHP3/skillz-shield@v1.1.0
         with:
           mode: install
           state: ${{ runner.temp }}/skillz-shield-state
 
       - name: Scan the selected skills
         if: steps.plan.outputs.scan == 'true'
-        uses: OKHP3/skillz-shield@b81aff7f323b47ae0747ff33571f3c9bc8ec60cb # v1.0.2
+        uses: OKHP3/skillz-shield@v1.1.0
         with:
           mode: scan
           state: ${{ runner.temp }}/skillz-shield-state
 
       - name: Keep sanitized evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: skillz-shield-evidence
           path: |
