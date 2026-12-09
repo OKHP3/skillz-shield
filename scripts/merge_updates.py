@@ -1,7 +1,8 @@
 """Merge Dependabot and automation update PRs only after full validation.
 
 A PR qualifies when its head branch starts with dependabot/ or automation/, it
-comes from this repository, it is not a draft and it carries no `hold` label.
+comes from this repository, it is not a draft and it carries neither `hold` nor
+`update-blocked` (a person removes that label after fixing the failure).
 It merges only when the contract, real-engine and site build checks have all
 succeeded on its exact head commit and no other check failed. Missing checks
 are requested (PRs from bots do not always trigger them); failures are labeled
@@ -46,14 +47,15 @@ def checks(repo: str, sha: str) -> dict:
 
 def decide(pr: dict, state: dict) -> str:
     labels = {label["name"] for label in pr.get("labels", [])}
-    if pr.get("draft") or "hold" in labels:
+    if pr.get("draft") or labels & {"hold", "update-blocked"}:
+        # update-blocked stays a stop until a person removes the label.
         return "skip"
     if state["failed"]:
         return "blocked"
-    if all(state["required"].get(name) == "success" for name in REQUIRED):
-        return "merge"
     if state["pending"]:
         return "wait"
+    if all(state["required"].get(name) == "success" for name in REQUIRED):
+        return "merge"
     return "request"
 
 

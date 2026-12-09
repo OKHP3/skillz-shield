@@ -57,6 +57,13 @@ jobs:
           python -I scripts/vendor_sync.py --pins "$PINS" --result "$RESULT" --run-url "$RUN_URL" --output-dir "$OUT"
           cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Re-test the commit that will land
+        if: steps.record.outputs.changed == 'true' && needs.verify.result == 'success'
+        run: |
+          python -m unittest discover -s tests
+          python -m unittest discover -s scripts/tests
+          python -I -c "import json; json.load(open('docs/technology/vendor-baseline.json', encoding='utf-8'))"
+
       - name: Advance main to the verified baseline
         if: steps.record.outputs.changed == 'true' && needs.verify.result == 'success'
         env:

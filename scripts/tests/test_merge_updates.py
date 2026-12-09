@@ -35,6 +35,12 @@ class MergeDecisionTests(unittest.TestCase):
         runs = [run("live-engines", "failure", started="2026-12-08T00:00:00Z")] + GREEN
         self.assertEqual(merger.decide({}, state_for(runs)), "merge")
 
+    def test_any_running_check_waits_even_when_required_are_green(self):
+        self.assertEqual(merger.decide({}, state_for(GREEN + [run("audit", None, "in_progress")])), "wait")
+
+    def test_blocked_label_stops_merging_until_a_person_removes_it(self):
+        self.assertEqual(merger.decide({"labels": [{"name": "update-blocked"}]}, state_for(GREEN)), "skip")
+
     def test_hold_label_and_drafts_are_never_touched(self):
         self.assertEqual(merger.decide({"labels": [{"name": "hold"}]}, state_for(GREEN)), "skip")
         self.assertEqual(merger.decide({"draft": True}, state_for(GREEN)), "skip")
