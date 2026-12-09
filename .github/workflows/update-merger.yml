@@ -1,0 +1,36 @@
+name: Update merger
+
+# Lands Dependabot and automation PRs only when the contract, real-engine and
+# site checks have all passed on the exact head commit. Add the `hold` label to
+# any PR to keep it out. Set repository variable UPDATE_MERGER=off to pause.
+
+on:
+  schedule:
+    - cron: '7 */3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-merger
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.ref == 'refs/heads/main' && vars.UPDATE_MERGER != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Merge validated update PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I scripts/merge_updates.py
