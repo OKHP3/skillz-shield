@@ -5,6 +5,12 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Accept NVIDIA's `complete_with_caveats` status when every ledger exception is
+  a non-fatal `reference_missing` row and every other coverage gate passes. This
+  matches SkillSpector's own definition: a referenced file the package does not
+  ship has nothing to inspect. Coverage records the count as
+  `reference_caveat_count`. Any other reason, a fatal row, a partial file or a
+  limitation still makes the package incomplete. Findings still need review.
 - Make located NVIDIA `static_parse_limit` exceptions reviewable. Coverage
   diagnostics now take the parse limit's line from the vendor's parser
   diagnostic and record the allowlisted analyzers it left partial. Review admits

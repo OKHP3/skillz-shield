@@ -285,6 +285,58 @@ class NvidiaAdapterTests(unittest.TestCase):
         self.assertIn("ledger_exceptions", output["coverage"]["incomplete_reasons"])
         self.assertNotIn("SECRET-MARKER", json.dumps(output))
 
+    @staticmethod
+    def caveated_report(rows=None):
+        report = successful_report()
+        completeness = report["analysis_completeness"]
+        completeness["status"] = "complete_with_caveats"
+        completeness["ledger_exceptions"] = rows if rows is not None else [
+            {"outcome": "partial", "phase": "reference_resolution", "reason_code": "reference_missing",
+             "path": "SKILL.md", "start_line": 4, "end_line": 4, "fatal": False, "message": "SECRET-MARKER"},
+        ]
+        return report
+
+    def test_vendor_caveat_for_missing_references_only_counts_as_complete(self):
+        output = self.normalized(self.caveated_report())
+        self.assertEqual(output["status"], "no-findings")
+        self.assertTrue(output["coverage"]["complete"])
+        self.assertEqual(output["coverage"]["reference_caveat_count"], 1)
+        self.assertEqual(output["coverage"]["ledger_reason_counts"], {"reference_missing": 1})
+        self.assertEqual(output["coverage"]["incomplete_reasons"], [])
+        self.assertNotIn("SECRET-MARKER", json.dumps(output))
+        report = self.caveated_report()
+        report["issues"] = [finding()]
+        self.assertEqual(self.normalized(report)["status"], "findings")
+
+    def test_vendor_caveat_with_any_other_gap_stays_incomplete(self):
+        missing = {"reason_code": "reference_missing", "fatal": False, "path": "SKILL.md"}
+        cases = {
+            "other reason": [missing, {"reason_code": "static_parse_limit", "fatal": False}],
+            "fatal": [{**missing, "fatal": True}],
+            "fatal flag absent": [{"reason_code": "reference_missing", "path": "SKILL.md"}],
+            "no rows": [],
+        }
+        for name, rows in cases.items():
+            with self.subTest(name):
+                output = self.normalized(self.caveated_report(rows))
+                self.assertEqual(output["status"], "incomplete")
+                self.assertIn("vendor_declared_incomplete", output["coverage"]["incomplete_reasons"])
+        report = self.caveated_report()
+        report["analysis_completeness"]["is_complete"] = False
+        self.assertEqual(self.normalized(report)["status"], "incomplete")
+        report = self.caveated_report()
+        report["analysis_completeness"]["partially_inspected_files"] = 1
+        report["analysis_completeness"]["fully_inspected_files"] = 0
+        report["analysis_completeness"]["scanned_components"] = 0
+        report["analysis_completeness"]["coverage_percent"] = 0.0
+        self.assertEqual(self.normalized(report)["status"], "incomplete")
+        report = self.caveated_report()
+        report["analysis_completeness"]["limitations"] = ["referenced content not inspected"]
+        self.assertEqual(self.normalized(report)["status"], "incomplete")
+        report = successful_report()
+        report["analysis_completeness"]["ledger_exceptions"] = self.caveated_report()["analysis_completeness"]["ledger_exceptions"]
+        self.assertEqual(self.normalized(report)["status"], "incomplete")
+
     def test_unknown_analyzer_diagnostics_are_bounded_and_redacted(self):
         report = successful_report()
         row = dict(report["analysis_completeness"]["analyzer_statuses"][0])

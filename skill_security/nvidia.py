@@ -170,7 +170,8 @@ def normalize(report: dict, *, package: str, engine: dict) -> dict:
                     analyzer_count=None, exclusion_count=None,
                     limitation_count=None, package_path_bound=False,
                     ledger_exception_count=None, ledger_fatal_count=None,
-                    ledger_reason_counts={}, analyzer_details=[],
+                    ledger_reason_counts={}, reference_caveat_count=0,
+                    analyzer_details=[],
                     analyzer_details_truncated=False)
 
     def result() -> dict:
@@ -264,7 +265,13 @@ def normalize(report: dict, *, package: str, engine: dict) -> dict:
     )
     if not coverage["execution_successful"]:
         errors.add("execution_failed")
-    if completeness.get("is_complete") is not True or completeness.get("status") != "complete":
+    # SkillSpector reports complete_with_caveats when the only ledger
+    # exceptions are references to files the package does not ship. A missing
+    # file holds no content to inspect, so Shield accepts that status, but only
+    # when every exception is a non-fatal reference_missing row (checked below).
+    vendor_status = completeness.get("status")
+    caveated = vendor_status == "complete_with_caveats"
+    if completeness.get("is_complete") is not True or vendor_status not in {"complete", "complete_with_caveats"}:
         errors.add("analysis_incomplete")
         diagnostics.add("vendor_declared_incomplete")
 
@@ -303,9 +310,18 @@ def normalize(report: dict, *, package: str, engine: dict) -> dict:
             errors.add("report_limit_exceeded")
         if count_field:
             coverage[count_field] = len(rows)
-        if rows:
+        reference_caveats = (
+            field == "ledger_exceptions" and caveated and rows and len(rows) <= _MAX_RECORDS
+            and all(row.get("reason_code") == "reference_missing" and row.get("fatal") is False
+                    for row in rows))
+        if reference_caveats:
+            coverage["reference_caveat_count"] = len(rows)
+        elif rows:
             errors.add("excluded_input_scope" if field == "scope_exclusions" else "analysis_incomplete")
             diagnostics.add(field)
+        if field == "ledger_exceptions" and caveated and not reference_caveats:
+            errors.add("analysis_incomplete")
+            diagnostics.add("vendor_declared_incomplete")
         if field == "ledger_exceptions":
             coverage["ledger_exception_count"] = len(rows)
             coverage["ledger_fatal_count"] = sum(row.get("fatal") is True for row in rows[:_MAX_RECORDS])
