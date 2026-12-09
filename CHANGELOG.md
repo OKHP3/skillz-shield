@@ -5,6 +5,8 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+## v1.1.0 (2026-12-09)
+
 - Add six-hourly vendor sync. It resolves the newest official Cisco Skill
   Scanner and NVIDIA SkillSpector stable releases, proves them with the full
   real-engine gate (now a reusable workflow), and records the verified versions
