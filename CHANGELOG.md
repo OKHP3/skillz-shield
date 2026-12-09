@@ -22,7 +22,6 @@ pins; release tags identify reviewed milestones and are not moved.
   voided by any edit to that line. Package records keep working unchanged.
 - Add `scripts/propose_occurrence_reviews.py` to draft unsigned records from a
   report for a person to inspect and sign.
-
 - Accept NVIDIA SkillSpector's documented PyPI wheel when its GitHub release is
   published without one, before falling back to an older release. When both
   channels carry the wheel, their SHA-256 digests must match or resolution fails,
