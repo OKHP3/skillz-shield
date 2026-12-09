@@ -5,6 +5,15 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- When a vendor's latest stable release has no published, digest-verified wheel
+  yet, `resolve` pins the newest of the five preceding stable releases that has
+  one, instead of failing every scan. Pre-releases, drafts and malformed tags are
+  never selected, and a missing digest or any other provenance failure remains
+  fatal. NVIDIA SkillSpector 2.13.9 shipped without its wheel on 2026-12-04,
+  which failed every full Skillz scan from then on.
+- The fail-closed message now names the internal reason code, such as
+  `nvidia-wheel-unavailable`, or only the exception type for anything else.
+
 - Preserve same-line NVIDIA reference-exception occurrence counts for exact
   review records, and handle normalized NVIDIA rules that have several finding
   locations. Missing or changed evidence remains review-blocking.

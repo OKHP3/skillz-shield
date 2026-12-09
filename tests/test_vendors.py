@@ -101,6 +101,44 @@ class VendorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing-wheel-digest"):
                 vendors.resolve()
 
+    def _newer_nvidia_without_wheel(self, older_assets=True, older_extra=None):
+        engine = pins_fixture()["engines"]["nvidia"]
+        older = {"tag_name": "v" + engine["version"], "draft": False, "prerelease": False,
+                 "assets": ([{"name": NVIDIA_WHEEL, "browser_download_url": engine["wheel_url"],
+                              "digest": "sha256:" + engine["wheel_sha256"]}] if older_assets else [])}
+        older.update(older_extra or {})
+        newer = {"tag_name": "v2.11.3", "draft": False, "prerelease": False, "assets": []}
+        def api(path):
+            if path == "repos/NVIDIA/SkillSpector/releases/latest":
+                return newer
+            if path == "repos/NVIDIA/SkillSpector/releases?per_page=20":
+                return [{"tag_name": "v2.12.0-rc1", "draft": False, "prerelease": True, "assets": []},
+                        newer, older]
+            return api_fixture(path)
+        return api
+
+    def test_latest_release_without_wheel_falls_back_to_previous_verified_release(self):
+        with patch.object(vendors, "api", side_effect=self._newer_nvidia_without_wheel()), patch.object(vendors, "fetch", side_effect=source_fetch):
+            pins = vendors.resolve()
+        self.assertEqual(pins, pins_fixture())
+
+    def test_fallback_fails_closed_when_no_recent_release_has_a_wheel(self):
+        with patch.object(vendors, "api", side_effect=self._newer_nvidia_without_wheel(older_assets=False)), patch.object(vendors, "fetch", side_effect=source_fetch):
+            with self.assertRaisesRegex(ValueError, "nvidia-wheel-unavailable"):
+                vendors.resolve()
+
+    def test_fallback_does_not_mask_a_missing_digest(self):
+        api = self._newer_nvidia_without_wheel()
+        def no_digest(path):
+            data = api(path)
+            if isinstance(data, list):
+                data = copy.deepcopy(data)
+                data[-1]["assets"][0].pop("digest")
+            return data
+        with patch.object(vendors, "api", side_effect=no_digest), patch.object(vendors, "fetch", side_effect=source_fetch):
+            with self.assertRaisesRegex(ValueError, "missing-wheel-digest"):
+                vendors.resolve()
+
     def test_resolve_rejects_nonimmutable_commit_response(self):
         def changed(path):
             data = api_fixture(path)
