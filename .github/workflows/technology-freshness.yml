@@ -66,6 +66,9 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Needed to push .github/workflows/site.yml (Node LTS); see update-merger.yml.
+          token: ${{ secrets.AUTOMATION_TOKEN || github.token }}
       - name: Apply the mainstream runtime policy
         id: policy
         env:
@@ -79,7 +82,7 @@ jobs:
       - name: Open or refresh the runtime update PR, then request its checks
         if: steps.policy.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
         run: |
           set -euo pipefail
           branch=automation/runtime-updates

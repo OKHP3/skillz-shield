@@ -108,6 +108,13 @@ day-zero and never merged untested:
 `update-merger.yml` merges Dependabot and automation PRs only after the contract
 suite, the real-engine smoke and the site build pass on the exact head commit.
 
+GitHub never lets the built-in Actions token change `.github/workflows/`. Updates
+that touch workflow files (Action bumps, the Node LTS pin in `site.yml`) need the
+repository secret `AUTOMATION_TOKEN`: a fine-grained token limited to this
+repository with Contents, Pull requests, Workflows, Actions and Issues set to
+read and write. Without it those updates wait as labeled PRs; everything else
+still flows automatically.
+
 ## Update procedure
 
 The procedure below predates the automation above and still describes the manual

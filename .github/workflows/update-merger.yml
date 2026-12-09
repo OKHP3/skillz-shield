@@ -3,6 +3,10 @@ name: Update merger
 # Lands Dependabot and automation PRs only when the contract, real-engine and
 # site checks have all passed on the exact head commit. Add the `hold` label to
 # any PR to keep it out. Set repository variable UPDATE_MERGER=off to pause.
+#
+# GitHub never lets the built-in token merge changes to .github/workflows/ (Action
+# bumps). Secret AUTOMATION_TOKEN (fine-grained; Contents, Pull requests,
+# Workflows, Actions and Issues read/write on this repository) unlocks those.
 
 on:
   schedule:
@@ -32,5 +36,5 @@ jobs:
           persist-credentials: false
       - name: Merge validated update PRs
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
         run: python -I scripts/merge_updates.py

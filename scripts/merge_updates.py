@@ -72,7 +72,10 @@ def main() -> int:
                 gh("pr", "merge", str(pr["number"]), "--squash", "--delete-branch", "--match-head-commit", head["sha"])
                 merged += 1
             except subprocess.CalledProcessError as error:
-                print(f"#{pr['number']} not mergeable yet: {error.stderr.strip()[:200]}")
+                reason = error.stderr.strip()[:200]
+                if "workflow" in reason:
+                    print(f"::warning::#{pr['number']} changes workflow files; add secret AUTOMATION_TOKEN so it can merge.")
+                print(f"#{pr['number']} not mergeable yet: {reason}")
         elif action == "request":
             for workflow in sorted({WORKFLOW_FOR[n] for n in REQUIRED if state["required"].get(n) != "success"}):
                 gh("workflow", "run", workflow, "--ref", head["ref"])
