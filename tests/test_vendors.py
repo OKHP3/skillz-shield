@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 from urllib.request import Request
 
 from skill_security import vendors
@@ -49,7 +50,21 @@ def source_fetch(url, **kwargs):
         return json.dumps({"urls": [{"filename": CISCO_WHEEL, "yanked": False,
                            "url": pins_fixture()["engines"]["cisco"]["wheel_url"],
                            "digests": {"sha256": "c" * 64}}]}).encode()
+    if url.startswith("https://pypi.org/pypi/skillspector/"):
+        raise HTTPError(url, 404, "Not Found", None, None)
     raise AssertionError("Unexpected fixture URL")
+
+
+PYPI_NVIDIA_URL = "https://files.pythonhosted.org/packages/ab/cd/" + NVIDIA_WHEEL
+
+
+def pypi_nvidia_fetch(digest):
+    def fetch(url, **kwargs):
+        if url == "https://pypi.org/pypi/skillspector/2.11.2/json":
+            return json.dumps({"urls": [{"filename": NVIDIA_WHEEL, "yanked": False, "url": PYPI_NVIDIA_URL,
+                                         "digests": {"sha256": digest}}]}).encode()
+        return source_fetch(url, **kwargs)
+    return fetch
 
 
 def api_fixture(path):
@@ -255,6 +270,65 @@ class VendorTests(unittest.TestCase):
                 vendors.materialize(pins_fixture(), link)
             fetch.assert_not_called()
             self.assertEqual(list(outside.iterdir()), [])
+
+
+class NvidiaPypiChannelTests(unittest.TestCase):
+    def _no_github_wheel(self, path):
+        data = copy.deepcopy(api_fixture(path))
+        if path == "repos/NVIDIA/SkillSpector/releases/latest":
+            data["assets"] = []
+        return data
+
+    def test_missing_github_wheel_uses_nvidias_pypi_wheel(self):
+        with patch.object(vendors, "api", side_effect=self._no_github_wheel), \
+                patch.object(vendors, "fetch", side_effect=pypi_nvidia_fetch("c" * 64)):
+            pins = vendors.resolve()
+        engine = pins["engines"]["nvidia"]
+        self.assertEqual((engine["version"], engine["wheel_url"], engine["wheel_sha256"]),
+                         ("2.11.2", PYPI_NVIDIA_URL, "c" * 64))
+
+    def test_both_channels_must_carry_identical_bytes(self):
+        with patch.object(vendors, "api", side_effect=api_fixture), \
+                patch.object(vendors, "fetch", side_effect=pypi_nvidia_fetch("d" * 64)):
+            with self.assertRaisesRegex(ValueError, "nvidia-wheel-digest-conflict"):
+                vendors.resolve()
+
+    def test_matching_channels_keep_the_github_asset(self):
+        with patch.object(vendors, "api", side_effect=api_fixture), \
+                patch.object(vendors, "fetch", side_effect=pypi_nvidia_fetch("c" * 64)):
+            self.assertEqual(vendors.resolve(), pins_fixture())
+
+    def test_pypi_wheel_without_digest_stays_fatal(self):
+        with patch.object(vendors, "api", side_effect=self._no_github_wheel), \
+                patch.object(vendors, "fetch", side_effect=pypi_nvidia_fetch("")):
+            with self.assertRaisesRegex(ValueError, "missing-wheel-digest"):
+                vendors.resolve()
+
+    def test_pypi_outage_fails_closed_instead_of_meaning_absent(self):
+        for failure in (HTTPError("https://pypi.org/pypi/skillspector/2.11.2/json", 503, "Unavailable", None, None),
+                        TimeoutError("timed out")):
+            def fetch(url, failure=failure, **kwargs):
+                if url.startswith("https://pypi.org/pypi/skillspector/"):
+                    raise failure
+                return source_fetch(url, **kwargs)
+            for api in (api_fixture, self._no_github_wheel):
+                with self.subTest(failure=type(failure).__name__, github_wheel=api is api_fixture), \
+                        patch.object(vendors, "api", side_effect=api), patch.object(vendors, "fetch", side_effect=fetch):
+                    with self.assertRaisesRegex(ValueError, "nvidia-pypi-unavailable"):
+                        vendors.resolve()
+
+    def test_only_the_exact_skillspector_wheel_is_accepted_from_pypi(self):
+        good = repin(copy.deepcopy(pins_fixture()))
+        good["engines"]["nvidia"]["wheel_url"] = PYPI_NVIDIA_URL
+        vendors._validate(repin(good))
+        for url in (PYPI_NVIDIA_URL.replace("skillspector-2.11.2", "skillspector-2.11.3"),
+                    PYPI_NVIDIA_URL.replace("skillspector-", "skillspectre-"),
+                    "https://files.pythonhosted.org/packages/../" + NVIDIA_WHEEL,
+                    "https://pypi.org/packages/ab/cd/" + NVIDIA_WHEEL):
+            bad = copy.deepcopy(good)
+            bad["engines"]["nvidia"]["wheel_url"] = url
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                vendors._validate(repin(bad))
 
 
 if __name__ == "__main__":

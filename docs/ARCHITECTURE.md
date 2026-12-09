@@ -134,6 +134,15 @@ digests. Installation uses the vendor lock and checks the installed distribution
 version. Required artifacts or contracts that are unavailable cause a visible
 failure instead of falling back to an unverified version.
 
+Wheel channels are each vendor's own documented install channel. Cisco publishes
+`cisco-ai-skill-scanner` on PyPI. NVIDIA attaches `skillspector-<version>-py3-none-any.whl`
+to its GitHub release and names `pypi.org/project/skillspector` in its README.
+Shield prefers NVIDIA's GitHub asset and uses the identically named PyPI wheel only
+when the asset is missing. When both exist, their SHA-256 digests must match or
+resolution fails. Only a PyPI 404 means the wheel is absent; any other PyPI
+failure stops resolution rather than skipping the check. If neither channel has a digest-verified wheel, resolution falls
+back to the newest of the five preceding stable releases that does.
+
 The action's fingerprint combines vendor identities with a digest of the Shield
 control code. It also emits an ISO week bucket. The Skillz consumer uses these to
 detect vendor/control changes and refresh vulnerability data weekly. Its hourly
