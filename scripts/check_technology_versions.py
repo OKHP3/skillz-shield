@@ -124,6 +124,15 @@ def collect(root=ROOT):
         if repo not in {"cisco-ai-defense/skill-scanner", "NVIDIA/SkillSpector"}:
             raise ValueError("unexpected engine repository")
         add(engine["name"], engine["version"], f"https://github.com/{repo}/releases/latest", lambda r=repo: latest_release(r), "historical scan only: " + evidence["scan"]["observedAt"], "site/public/data/evidence.json")
+    baseline_path = root / "docs/technology/vendor-baseline.json"
+    if baseline_path.exists():
+        baseline = json.loads(baseline_path.read_text())
+        labels = {"cisco": "Cisco Skill Scanner", "nvidia": "NVIDIA SkillSpector"}
+        for name, engine in baseline["engines"].items():
+            repo = engine["repository"]
+            if repo not in {"cisco-ai-defense/skill-scanner", "NVIDIA/SkillSpector"}:
+                raise ValueError("unexpected engine repository")
+            add(labels[name] + " (verified baseline)", engine["version"], f"https://github.com/{repo}/releases/latest", lambda r=repo: latest_release(r), "real-engine verified by vendor-sync: " + baseline["verified_at"], "docs/technology/vendor-baseline.json")
     for path in [root / "action.yml", *sorted((root / ".github/workflows").glob("*.yml"))]:
         for repo, pin, label in re.findall(r"uses: ([\w.-]+/[\w.-]+)@([a-f0-9]{40})\s+# (v[\d.]+)", path.read_text()):
             add(repo, label.removeprefix("v"), f"https://github.com/{repo}/releases/latest", lambda r=repo: latest_release(r), "GitHub Action; version label, immutable SHA " + pin, path.relative_to(root).as_posix())

@@ -14,7 +14,7 @@ this change. Repository Actions continue to evaluate committed packages only.
 
 ## Run on a disposable Linux worker
 
-Use Ubuntu x86_64, Python 3.13 and uv. Check out a reviewed Shield commit. Choose
+Use Ubuntu x86_64, Python 3.14 and uv. Check out a reviewed Shield commit. Choose
 private state, report and temporary directories outside the checkout. Run with a
 non-privileged account in a resource-limited disposable environment without
 credentials, host mounts or a Docker socket. Parsing an untrusted package still

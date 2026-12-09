@@ -18,6 +18,8 @@ on:
       - '!tests/test_site_evidence.py'
       - .github/workflows/verify.yml
   workflow_dispatch:
+  # Vendor sync calls this exact gate before it records a newer vendor baseline.
+  workflow_call:
 permissions:
   contents: read
 jobs:

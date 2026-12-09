@@ -76,11 +76,15 @@ class VendorTests(unittest.TestCase):
 
     def test_actual_multi_python_cisco_tag_is_accepted_but_wrong_platform_is_not(self):
         self.assertTrue(vendors._cisco_wheel(CISCO_WHEEL, "2.1.0"))
-        self.assertTrue(vendors._cisco_wheel("cisco_ai_skill_scanner-2.1.0-cp313-cp313-manylinux2014_x86_64.whl", "2.1.0"))
-        for filename in (CISCO_WHEEL.replace("cp313.", ""), CISCO_WHEEL.replace("x86_64", "aarch64"),
+        self.assertTrue(vendors._cisco_wheel("cisco_ai_skill_scanner-2.1.0-cp314-cp314-manylinux2014_x86_64.whl", "2.1.0"))
+        for filename in (CISCO_WHEEL.replace(".cp314", ""), CISCO_WHEEL.replace("x86_64", "aarch64"),
                          CISCO_WHEEL.replace("none", "cp312"), CISCO_WHEEL.replace("2.1.0", "2.0.0")):
             with self.subTest(filename=filename):
                 self.assertFalse(vendors._cisco_wheel(filename, "2.1.0"))
+
+    def test_action_python_matches_the_scanner_runtime_constant(self):
+        action = (Path(__file__).resolve().parents[1] / "action.yml").read_text(encoding="utf-8")
+        self.assertIn(f"python-version: '{vendors.SCANNER_PYTHON}'", action)
 
     def test_unstable_malicious_or_unhashed_releases_are_rejected(self):
         for override in ({"tag_name": "../../main"}, {"draft": True}, {"prerelease": True}):

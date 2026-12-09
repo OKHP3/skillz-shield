@@ -62,7 +62,7 @@ def main() -> int:
             python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
             commands = [
                 ["uv", "export", "--quiet", "--frozen", "--no-dev", "--no-emit-project", "--no-editable", "--format", "requirements-txt", "--output-file", str(directory / "requirements.txt")],
-                ["uv", "venv", "--python", "3.13", str(environment)],
+                ["uv", "venv", "--python", vendors.SCANNER_PYTHON, str(environment)],
                 ["uv", "pip", "install", "--python", str(python), "--require-hashes", "-r", str(directory / "requirements.txt")],
                 ["uv", "pip", "install", "--python", str(python), "--no-deps", "--require-hashes", "-r", str(directory / "wheel.txt")],
             ]

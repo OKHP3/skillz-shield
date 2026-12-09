@@ -89,7 +89,29 @@ unretained vendor environment. For an installed SBOM, retain sanitized package
 names/versions from each verified environment alongside that run's pins, without
 uploading raw scanner output, package content, credentials or environment dumps.
 
+## Automated currency policy (2026-12-09)
+
+Every technology is held to the newest **mainstream supported** release, never
+day-zero and never merged untested:
+
+| Technology | Policy | Mechanism |
+|---|---|---|
+| Cisco Skill Scanner, NVIDIA SkillSpector | Newest official stable release with a digest-verified wheel | Resolved on every scan; verified and recorded every 6 hours by `vendor-sync.yml` |
+| Python (scanner) | Newest 3.x minor GA for at least 180 days and inside every vendor's `requires-python` (3.14 today; 3.15 is too new and Cisco caps at `<3.15`) | `scripts/runtime_policy.py`, daily PR |
+| Node.js (site CI) | Newest patch of the newest LTS line, at least 7 days old (26.x today) | `scripts/runtime_policy.py`, daily PR |
+| uv | Newest stable release at least 7 days old | `scripts/runtime_policy.py`, daily PR |
+| npm packages (React, Vite, TypeScript, Tailwind and all transitive entries) | Newest release after a 7-day cooldown, 14 for majors | Dependabot, daily |
+| GitHub Actions | Newest release after the same cooldown, pinned by full SHA | Dependabot, daily |
+| Ubuntu runner, GitHub services, browser standards | Provider-managed `ubuntu-latest` and hosted services | Reviewed on provider notices |
+| Replit modules (`.replit`) | Reported only; module availability can't be verified from CI | Manual |
+
+`update-merger.yml` merges Dependabot and automation PRs only after the contract
+suite, the real-engine smoke and the site build pass on the exact head commit.
+
 ## Update procedure
+
+The procedure below predates the automation above and still describes the manual
+review path for anything the automation labels `update-blocked`.
 
 1. **Detect weekly.** `technology-freshness.yml` compares public release metadata
    without installing packages, building the site or running scanners. Manual

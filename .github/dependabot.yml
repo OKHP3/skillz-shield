@@ -1,13 +1,26 @@
+# Daily proposals with a cooldown: newest mainstream releases, never day-zero.
+# The update merger lands a PR only after contract, real-engine and site checks
+# pass on its exact commit. Majors stay in their own PRs.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      actions-compatible:
+        patterns: ['*']
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /site
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     groups:
       compatible-site-updates:
         patterns: ['*']
