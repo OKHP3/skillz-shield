@@ -214,6 +214,16 @@ class ExactReviewTests(unittest.TestCase):
         self.assertEqual(self.occurrence_decision(partial, lines), "review-required")
         self.assertEqual(evaluate(self.report, ledger, today=self.today)["decision"], "review-required")
 
+    def test_stale_package_record_falls_back_to_covering_occurrences(self):
+        lines = {("scripts/reconcile.py", 90): b"cursor.execute(sql, params)", ("SKILL.md", 23): b"Writes `out.json`."}
+        ledger = self.occurrence_ledger(lines)
+        stale = copy.deepcopy(self.ledger["reviews"][0])
+        stale["content_sha256"] = "0" * 64
+        ledger["reviews"] = [stale]
+        self.assertEqual(self.occurrence_decision(ledger, lines), "reviewed-limitation")
+        ledger["occurrences"].pop()
+        self.assertEqual(self.occurrence_decision(ledger, lines), "review-required")
+
     def test_malformed_expired_or_duplicate_occurrences_deny_all(self):
         lines = {("scripts/reconcile.py", 90): b"x", ("SKILL.md", 23): b"y"}
         edits = [

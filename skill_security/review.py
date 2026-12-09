@@ -273,16 +273,14 @@ def evaluate(report, ledger, today=None, read_line=None):
             findings += one_findings
             coverage += one_coverage
         record = by_package.get(package.get("package"))
-        if record is not None:
-            if (not _sha(record.get("content_sha256")) or not _valid_common(record, today)
-                    or record["content_sha256"] != package.get("content", {}).get("sha256")
-                    or record.get("toolchain_fingerprint") != report["toolchain"]["fingerprint"]):
-                return denied
-            if findings != _ledger_rows(record.get("findings"), ("engine", "rule_id", "severity", "file", "line")):
-                return denied
-            if coverage != _ledger_rows(record.get("coverage_gaps"), ("engine", "reason_code", "file", "line"), counted=True):
-                return denied
-        elif not _occurrences_cover(package.get("package"), findings, coverage, index, read_line):
+        package_match = record is not None and (
+            _sha(record.get("content_sha256")) and _valid_common(record, today)
+            and record["content_sha256"] == package.get("content", {}).get("sha256")
+            and record.get("toolchain_fingerprint") == report["toolchain"]["fingerprint"]
+            and findings == _ledger_rows(record.get("findings"), ("engine", "rule_id", "severity", "file", "line"))
+            and coverage == _ledger_rows(record.get("coverage_gaps"), ("engine", "reason_code", "file", "line"), counted=True))
+        # A stale package record does not block line-level reviews that cover every blocker.
+        if not package_match and not _occurrences_cover(package.get("package"), findings, coverage, index, read_line):
             return denied
         reviewed += 1
     if (not reviewed or report.get("expected_packages") != len(report.get("packages", []))
