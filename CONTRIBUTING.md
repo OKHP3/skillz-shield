@@ -8,7 +8,7 @@ Start with [README.md](README.md) and [Architecture](docs/ARCHITECTURE.md). Use
 ## Local development
 
 The orchestration code uses Python's standard library and Git. The supported
-scanner runtime is Ubuntu x86_64 with Python 3.13 and uv; GitHub Actions prepares
+scanner runtime is Ubuntu x86_64 with Python 3.14 and uv; GitHub Actions prepares
 that runtime. Contract tests do not require either scanner or a model API key.
 
 From a checkout of this repository:
@@ -23,7 +23,7 @@ test command. Report environment-specific skips; the Ubuntu CI run provides the
 supported runner result.
 
 For a real-engine smoke check on a disposable Linux environment with Python
-3.13 and uv available, choose a fresh state directory outside the checkout:
+3.14 and uv available, choose a fresh state directory outside the checkout:
 
 ```sh
 shield_state="$(mktemp -d)"

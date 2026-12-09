@@ -8,6 +8,8 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+# Scanner runtime minor. Kept equal to action.yml by contract test and runtime policy.
+SCANNER_PYTHON = "3.14"
 VENDORS = {"cisco": "cisco-ai-defense/skill-scanner", "nvidia": "NVIDIA/SkillSpector"}
 SHA = re.compile(r"^[a-f0-9]{40}$")
 HEX = re.compile(r"^[a-f0-9]{64}$")
@@ -60,6 +62,9 @@ def api(path: str) -> dict:
     return json.loads(fetch("https://api.github.com/" + path, token=os.environ.get("GH_TOKEN")))
 
 
+_CPYTHON = "cp" + SCANNER_PYTHON.replace(".", "")
+
+
 def _cisco_wheel(filename: str, version: str) -> bool:
     if not isinstance(filename, str) or not filename.endswith(".whl"):
         return False
@@ -68,7 +73,7 @@ def _cisco_wheel(filename: str, version: str) -> bool:
         return False
     python_tags, abi_tags, platforms = (value.split(".") for value in parts[2:])
     return (all(re.fullmatch(r"[A-Za-z0-9_]+", tag) for tags in (python_tags, abi_tags, platforms) for tag in tags)
-            and "cp313" in python_tags and bool({"none", "cp313"}.intersection(abi_tags))
+            and _CPYTHON in python_tags and bool({"none", _CPYTHON}.intersection(abi_tags))
             and any(re.fullmatch(r"manylinux[0-9_]*x86_64", platform) for platform in platforms))
 
 

@@ -8,7 +8,7 @@ Public ledger reasons also checked against v2.12.0, commit c7958a3268d9498644b22
 https://github.com/NVIDIA/SkillSpector/blob/c7958a3268d9498644b22edb75d0f051bbc8cbfc/src/skillspector/inspection_ledger.py
 
 Install the CLI only in its own tool environment (no MCP/development extras):
-    uv tool install --python 3.13 \
+    uv tool install --python 3.14 \
       'skillspector @ git+https://github.com/NVIDIA/SkillSpector.git@69dcdfb74487d361ba4c811d088cfdea2ff3a9dc'
 The caller owns installation, process deadlines, exit-code handling, and report
 size limits. This module neither starts processes nor imports the vendor.
