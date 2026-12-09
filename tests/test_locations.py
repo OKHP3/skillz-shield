@@ -78,6 +78,25 @@ class LocationTests(unittest.TestCase):
         self.assertNotIn("PRIVATE-SENTINEL", json.dumps(output))
         self.assertEqual(self.normalized, before)
 
+    def test_parse_limit_takes_parser_line_and_allowlisted_analyzers_only(self):
+        self.normalized["coverage"]["ledger_reason_counts"] = {"static_parse_limit": 2}
+        row = {"reason_code": "static_parse_limit", "path": "SKILL.md", "start_line": None,
+               "message": "PRIVATE-SENTINEL", "analyzers": ["static_patterns_tool_misuse"],
+               "parser_diagnostic": {"start_line": 2, "end_line": 2}}
+        report = {"analysis_completeness": {"ledger_exceptions": [row, row]}}
+        output = locations.coverage_diagnostics(report, self.normalized, self.files)
+        self.assertEqual(output["locations"], [{"reason_code": "static_parse_limit", "file": "SKILL.md", "line": 2,
+                                                "occurrences": 2, "analyzers": {"static_patterns_tool_misuse": 2}}])
+        self.assertNotIn("PRIVATE-SENTINEL", json.dumps(output))
+        for analyzers in ([], ["PRIVATE-SENTINEL"], None, ["static_yara"]):
+            bad = dict(row, analyzers=analyzers)
+            out = locations.coverage_diagnostics({"analysis_completeness": {"ledger_exceptions": [bad]}},
+                                                 self.normalized, self.files)
+            self.assertEqual((out["locations"], out["unavailable"]), ([], 1))
+        out = locations.coverage_diagnostics({"analysis_completeness": {"ledger_exceptions": [
+            dict(row, parser_diagnostic={"start_line": 99})]}}, self.normalized, self.files)
+        self.assertEqual((out["locations"], out["unavailable"]), ([], 1))
+
     def test_ledger_invalid_unbound_external_and_unallowlisted_origins_are_unavailable(self):
         self.normalized["coverage"]["ledger_reason_counts"] = {"reference_missing": 1, "unknown": 1}
         base = {"reason_code": "reference_missing", "path": "SKILL.md", "start_line": 1}

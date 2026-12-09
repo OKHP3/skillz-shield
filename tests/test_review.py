@@ -1,6 +1,7 @@
 """Review policy must match every blocker without changing scanner evidence."""
 import copy
 import datetime as dt
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -137,6 +138,103 @@ class ExactReviewTests(unittest.TestCase):
         report["expected_packages"] = 2
         self.assertEqual(self.decision(report=report), "review-required")
 
+    def parse_limited(self):
+        report = copy.deepcopy(self.report)
+        nvidia = report["packages"][0]["engines"][1]
+        nvidia["coverage"].update({
+            "coverage_percent": 66.7, "scanned_components": 2, "fully_inspected_files": 2,
+            "partially_inspected_files": 1,
+            "limitation_count": 1, "ledger_exception_count": 2,
+            "ledger_reason_counts": {"reference_missing": 1, "static_parse_limit": 1},
+            "incomplete_reasons": ["analyzer_status", "analyzer_work_incomplete", "ledger_exceptions",
+                                   "limitations", "partial_or_uninspected_files", "vendor_declared_incomplete"],
+            "analyzer_details": [
+                {"analyzer": "static_yara", "status": "completed", "partial": 0, "skipped": 0, "failed": 0, "unaccounted": 0},
+                {"analyzer": "static_patterns_tool_misuse", "status": "unknown", "partial": 1, "skipped": 0,
+                 "failed": 0, "unaccounted": 0}]})
+        nvidia["coverage_diagnostics"]["locations"].append({
+            "reason_code": "static_parse_limit", "file": "references/flowcharts.md", "line": 369,
+            "occurrences": 1, "analyzers": {"static_patterns_tool_misuse": 1}})
+        ledger = copy.deepcopy(self.ledger)
+        ledger["reviews"][0]["coverage_gaps"].append({"engine": "nvidia", "reason_code": "static_parse_limit",
+                                                      "file": "references/flowcharts.md", "line": 369,
+                                                      "occurrences": 1})
+        return report, ledger
+
+    def test_located_parse_limit_with_matching_partial_analyzer_can_be_reviewed(self):
+        report, ledger = self.parse_limited()
+        self.assertEqual(self.decision(report=report, ledger=ledger), "reviewed-limitation")
+
+    def test_parse_limit_with_other_incomplete_work_cannot_be_reviewed(self):
+        changes = [
+            lambda c, l: c["analyzer_details"][1].update(partial=2),
+            lambda c, l: c["analyzer_details"][0].update(status="unknown"),
+            lambda c, l: c["analyzer_details"][1].update(skipped=1),
+            lambda c, l: c.update(partially_inspected_files=2, fully_inspected_files=1, scanned_components=1),
+            lambda c, l: c.update(scanned_components=3),
+            lambda c, l: c.update(entirely_uninspected_files=1),
+            lambda c, l: c.update(limitation_count=2),
+            lambda c, l: c.update(incomplete_reasons=c["incomplete_reasons"] + ["scope_exclusions"]),
+            lambda c, l: l[1].update(analyzers={"static_patterns_ssrf": 1}),
+            lambda c, l: l[1].pop("analyzers"),
+            lambda c, l: l[0].update(analyzers={"static_patterns_tool_misuse": 1}),
+        ]
+        for change in changes:
+            report, ledger = self.parse_limited()
+            nvidia = report["packages"][0]["engines"][1]
+            change(nvidia["coverage"], nvidia["coverage_diagnostics"]["locations"])
+            with self.subTest(change=change):
+                self.assertEqual(self.decision(report=report, ledger=ledger), "review-required")
+
+    def occurrence_ledger(self, lines):
+        digest = lambda text: hashlib.sha256(text).hexdigest()
+        common = {"package": "community/sql-server-table-reconciliation", "expires": "2026-11-21",
+                  "reviewer": "repository owner", "rationale": "Reviewed line: documentation token, not executable."}
+        return {"schema": 1, "reviews": [], "occurrences": [
+            {**common, "kind": "finding", "engine": "cisco", "rule_id": "YARA_sql_injection_generic",
+             "severity": "critical", "file": "scripts/reconcile.py", "line": 90,
+             "line_sha256": digest(lines[("scripts/reconcile.py", 90)])},
+            {**common, "kind": "coverage_gap", "engine": "nvidia", "reason_code": "reference_missing",
+             "file": "SKILL.md", "line": 23, "line_sha256": digest(lines[("SKILL.md", 23)])},
+        ]}
+
+    def occurrence_decision(self, ledger, lines, report=None):
+        reader = lambda package, file, line: lines.get((file, line))
+        return evaluate(report or self.report, ledger, today=self.today, read_line=reader)["decision"]
+
+    def test_occurrence_reviews_cover_every_located_blocker_on_its_exact_line(self):
+        lines = {("scripts/reconcile.py", 90): b"cursor.execute(sql, params)", ("SKILL.md", 23): b"Writes `out.json`."}
+        ledger = self.occurrence_ledger(lines)
+        self.assertEqual(self.occurrence_decision(ledger, lines), "reviewed-limitation")
+        changed = dict(lines)
+        changed[("SKILL.md", 23)] = b"Writes `out.json` and more."
+        self.assertEqual(self.occurrence_decision(ledger, changed), "review-required")
+        partial = copy.deepcopy(ledger)
+        partial["occurrences"].pop()
+        self.assertEqual(self.occurrence_decision(partial, lines), "review-required")
+        self.assertEqual(evaluate(self.report, ledger, today=self.today)["decision"], "review-required")
+
+    def test_malformed_expired_or_duplicate_occurrences_deny_all(self):
+        lines = {("scripts/reconcile.py", 90): b"x", ("SKILL.md", 23): b"y"}
+        edits = [
+            lambda o: o[0].update(expires="2026-10-21"),
+            lambda o: o[0].update(expires="2027-03-01"),
+            lambda o: o[0].update(reviewer=" "),
+            lambda o: o[0].update(rationale="short"),
+            lambda o: o[0].update(kind="package"),
+            lambda o: o[0].update(severity="medium"),
+            lambda o: o[1].update(reason_code="runtime_limit"),
+            lambda o: o[1].update(engine="cisco"),
+            lambda o: o[0].update(line_sha256="abc"),
+            lambda o: o[0].update(file="../escape.py"),
+            lambda o: o.append(copy.deepcopy(o[0])),
+        ]
+        for edit in edits:
+            ledger = self.occurrence_ledger(lines)
+            edit(ledger["occurrences"])
+            with self.subTest(edit=edit):
+                self.assertEqual(self.occurrence_decision(ledger, lines), "review-required")
+
     def test_raw_pass_needs_no_review(self):
         report = {"decision": "pass", "complete": True}
         self.assertEqual(self.decision(report=report, ledger={"schema": 1, "reviews": []}), "raw-pass")
@@ -159,6 +257,37 @@ class ExactReviewTests(unittest.TestCase):
                     patch("skill_security.staging.git", return_value=json.dumps(live_ledger).encode()) as read:
                 self.assertEqual(entrypoint.main(), 0)
             self.assertEqual(read.call_args.args[2], "a" * 40 + ":.github/skill-security-reviews.json")
+            self.assertEqual(json.loads((state / "review.json").read_text())["decision"], "reviewed-limitation")
+
+    def test_action_checks_occurrence_lines_at_the_scanned_commit(self):
+        lines = {("scripts/reconcile.py", 90): b"cursor.execute(sql, params)", ("SKILL.md", 23): b"Writes `out.json`."}
+        live = self.occurrence_ledger(lines)
+        soon = (dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=30)).isoformat()
+        for record in live["occurrences"]:
+            record["expires"] = soon
+        package = "community/sql-server-table-reconciliation"
+        files = {"scripts/reconcile.py": b"\n" * 89 + b"cursor.execute(sql, params)\r\nnext\n",
+                 "SKILL.md": b"\n" * 22 + b"Writes `out.json`.\n"}
+
+        def git(root, command, spec, **kwargs):
+            revision, path = spec.split(":", 1)
+            if path == ".github/skill-security-reviews.json":
+                self.assertEqual(revision, "a" * 40)
+                return json.dumps(live).encode()
+            self.assertEqual(revision, "b" * 40)
+            return files[path.removeprefix(package + "/")]
+
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            report = copy.deepcopy(self.report)
+            report["source_commit"] = "b" * 40
+            (state / "report.json").write_text(json.dumps(report), encoding="utf-8")
+            (state / "plan.json").write_text(json.dumps({"source_commit": "b" * 40, "packages": [package]}),
+                                             encoding="utf-8")
+            args = ["entrypoint.py", "review", "--root", temporary, "--state", temporary, "--base", "a" * 40]
+            with patch("sys.argv", args), patch("entrypoint.discovery._revision", return_value="a" * 40), \
+                    patch("skill_security.staging.git", side_effect=git):
+                self.assertEqual(entrypoint.main(), 0)
             self.assertEqual(json.loads((state / "review.json").read_text())["decision"], "reviewed-limitation")
 
 

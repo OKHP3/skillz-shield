@@ -4,6 +4,13 @@ from pathlib import Path
 
 _SAFE = re.compile(r"[A-Za-z0-9_./+ -]{1,512}\Z")
 _LIMIT = 1000
+# Static pattern analyzers that a bounded-parser limit can leave partial.
+_PARSE_ANALYZERS = frozenset("static_patterns_" + name for name in (
+    "agent_snooping", "anti_refusal", "data_exfiltration", "deserialization",
+    "excessive_agency", "harmful_content", "memory_poisoning", "output_handling",
+    "privilege_escalation", "prompt_injection", "rogue_agent", "ssrf",
+    "supply_chain", "system_prompt_leakage", "tool_misuse",
+))
 
 
 def inventory(staged: Path) -> dict[str, tuple[str, int]]:
@@ -100,6 +107,19 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
             output["unavailable"] += 1
             continue
         reason, path, line = row.get("reason_code"), row.get("path"), row.get("start_line")
+        analyzers = None
+        if reason == "static_parse_limit":
+            # The vendor puts a parse limit's line in its parser diagnostic and
+            # names the analyzers it left partial. Keep only allowlisted names.
+            parser = row.get("parser_diagnostic")
+            if line is None and isinstance(parser, dict):
+                line = parser.get("start_line")
+            names = row.get("analyzers")
+            if (not isinstance(names, list) or not names
+                    or not all(isinstance(n, str) and n in _PARSE_ANALYZERS for n in names)):
+                output["unavailable"] += 1
+                continue
+            analyzers = names
         item = files.get(path.replace("\\", "/")) if isinstance(path, str) else None
         if (not isinstance(reason, str) or reason not in reasons or item is None
                 or type(line) is not int or not 1 <= line <= item[1]
@@ -108,10 +128,15 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
             continue
         key = (reason, item[0], line)
         if key in seen:
-            output["locations"][seen[key]]["occurrences"] += 1
+            location = output["locations"][seen[key]]
+            location["occurrences"] += 1
         else:
             seen[key] = len(output["locations"])
-            output["locations"].append({**dict(zip(("reason_code", "file", "line"), key)),
-                                        "occurrences": 1})
+            location = {**dict(zip(("reason_code", "file", "line"), key)), "occurrences": 1}
+            output["locations"].append(location)
+        if analyzers is not None:
+            counts = location.setdefault("analyzers", {})
+            for name in analyzers:
+                counts[name] = counts.get(name, 0) + 1
     output["truncated"] = len(rows) > _LIMIT
     return output

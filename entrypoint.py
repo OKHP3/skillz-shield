@@ -92,7 +92,26 @@ def main() -> int:
             ledger = json.loads(raw)
         except ValueError:
             ledger = {"schema": 1, "reviews": []}
-        result = review.evaluate(report, ledger)
+        # Occurrence reviews are checked against the exact scanned line text.
+        scanned = report["source_commit"]
+        cache = {}
+
+        def read_line(package, file, line):
+            parts = f"{package}/{file}".split("/")
+            if any(part in {"", ".", ".."} for part in parts):
+                return None
+            path = "/".join(parts)
+            if path not in cache:
+                try:
+                    cache[path] = staging.git(args.root, "show", f"{scanned}:{path}").split(b"\n")
+                except ValueError:
+                    cache[path] = None
+            lines = cache[path]
+            if lines is None or not 1 <= line <= len(lines):
+                return None
+            return lines[line - 1].rstrip(b"\r")
+
+        result = review.evaluate(report, ledger, read_line=read_line)
         write(state / "review.json", result)
         output("review_decision", result["decision"])
         summary = (f"Skillz Shield separate review: **{result['decision']}**. "

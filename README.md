@@ -163,8 +163,11 @@ changes vendor severities, or reports a scan pass. On pull requests it reads
 `.github/skill-security-reviews.json` from the PR's **base commit**, so the PR
 cannot approve itself. Each record expires within 90 days and binds the exact
 package SHA-256, vendor fingerprint, located high/critical findings, and
-located NVIDIA `reference_missing` exceptions. Only fully inspected packages
-with no other analysis gaps can receive this review outcome. Protect changes
+located NVIDIA `reference_missing` and `static_parse_limit` exceptions. A parse
+limit is reviewable only when it alone explains every partly inspected file and
+partial analyzer. Line-level `occurrences` records review one located blocker on
+one exact line, for repeated scanner noise, and stay valid until that line
+changes or the record expires. No other analysis gap can receive this outcome. Protect changes
 to the review ledger and the consuming workflow through repository review
 policy. See [architecture](docs/ARCHITECTURE.md) for the record format and
 fail-closed conditions.
