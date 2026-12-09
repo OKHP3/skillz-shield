@@ -112,7 +112,14 @@ live in [cisco.py](../skill_security/cisco.py); security findings are retained.
 NVIDIA runs with `--no-llm` and `--fail-on-incomplete`. Optional model analyzers
 can be disabled; required static analyzers and coverage evidence must remain
 present. Declared exclusions, unsupported report contracts, failed or partial
-analysis, and operational gaps remain incomplete evidence.
+analysis, and operational gaps remain incomplete evidence. One vendor status is
+accepted as complete: `complete_with_caveats`, when every ledger exception is a
+non-fatal `reference_missing` row and every other coverage gate passes.
+SkillSpector uses that status for a path-like name the package does not ship,
+usually a file the skill reads from or writes to the user's project. A file that
+isn't in the package has no bytes to inspect, so Shield follows the vendor's
+definition. The count is kept as `reference_caveat_count`. Any other reason,
+a fatal row, a partly inspected file or a limitation keeps the package incomplete.
 
 NVIDIA evidence includes fixed incomplete-reason codes, ledger exception/fatal
 counts, allowlisted ledger reasons, and up to 64 analyzer summaries with validated

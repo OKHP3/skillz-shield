@@ -5,6 +5,12 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Accept NVIDIA's `complete_with_caveats` status when every ledger exception is
+  a non-fatal `reference_missing` row and every other coverage gate passes. This
+  matches SkillSpector's own definition: a referenced file the package does not
+  ship has nothing to inspect. Coverage records the count as
+  `reference_caveat_count`. Any other reason, a fatal row, a partial file or a
+  limitation still makes the package incomplete. Findings still need review.
 - Make located NVIDIA `static_parse_limit` exceptions reviewable. Coverage
   diagnostics now take the parse limit's line from the vendor's parser
   diagnostic and record the allowlisted analyzers it left partial. Review admits
@@ -16,7 +22,6 @@ pins; release tags identify reviewed milestones and are not moved.
   voided by any edit to that line. Package records keep working unchanged.
 - Add `scripts/propose_occurrence_reviews.py` to draft unsigned records from a
   report for a person to inspect and sign.
-
 - Accept NVIDIA SkillSpector's documented PyPI wheel when its GitHub release is
   published without one, before falling back to an older release. When both
   channels carry the wheel, their SHA-256 digests must match or resolution fails,
