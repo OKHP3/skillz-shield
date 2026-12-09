@@ -1,8 +1,13 @@
 # Skillz Shield
 
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Skillz%20Shield-orange?logo=github)](https://github.com/marketplace/actions/skillz-shield)
+[![Latest release](https://img.shields.io/github/v/release/OKHP3/skillz-shield?label=release)](https://github.com/OKHP3/skillz-shield/releases/latest)
 [![Verify Skillz Shield](https://github.com/OKHP3/skillz-shield/actions/workflows/verify.yml/badge.svg)](https://github.com/OKHP3/skillz-shield/actions/workflows/verify.yml)
+[![Vendor sync](https://github.com/OKHP3/skillz-shield/actions/workflows/vendor-sync.yml/badge.svg)](https://github.com/OKHP3/skillz-shield/actions/workflows/vendor-sync.yml)
 
 **Security evidence for Agent Skills. A protective companion to Skillz Forge.**
+
+**[Install from GitHub Marketplace →](https://github.com/marketplace/actions/skillz-shield)** · [Quick start](#use-in-a-skill-repository) · [Live evidence](https://okhp3.github.io/skillz-shield/)
 
 Skillz Shield is the [OverKill Hill](https://overkillhill.com/) integration that
 checks committed skill packages with [Cisco Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner)
