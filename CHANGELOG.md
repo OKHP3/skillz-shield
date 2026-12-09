@@ -5,6 +5,13 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Accept NVIDIA SkillSpector's documented PyPI wheel when its GitHub release is
+  published without one, before falling back to an older release. When both
+  channels carry the wheel, their SHA-256 digests must match or resolution fails,
+  which is a stronger check than either channel alone. Only the exact
+  `skillspector-<version>-py3-none-any.whl` filename on `files.pythonhosted.org`
+  is accepted.
+
 ## v1.1.0 (2026-12-09)
 
 - Add six-hourly vendor sync. It resolves the newest official Cisco Skill

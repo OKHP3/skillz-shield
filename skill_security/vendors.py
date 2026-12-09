@@ -82,15 +82,17 @@ def _wheel_url(name: str, engine: dict) -> None:
     if url.query or url.params:
         raise ValueError("untrusted-wheel-url")
     version = engine["version"]
+    filename = url.path.rsplit("/", 1)[-1]
+    pypi_path = (url.hostname == "files.pythonhosted.org" and url.path.startswith("/packages/")
+                 and re.fullmatch(r"/[A-Za-z0-9_./-]+", url.path) is not None
+                 and ".." not in url.path.split("/"))
     if name == "nvidia":
         expected = {f"/NVIDIA/SkillSpector/releases/download/{tag}/skillspector-{version}-py3-none-any.whl"
                     for tag in (version, "v" + version)}
-        valid = url.hostname == "github.com" and url.path in expected
+        valid = ((url.hostname == "github.com" and url.path in expected)
+                 or (pypi_path and filename == f"skillspector-{version}-py3-none-any.whl"))
     else:
-        filename = url.path.rsplit("/", 1)[-1]
-        valid = (url.hostname == "files.pythonhosted.org" and url.path.startswith("/packages/")
-                 and re.fullmatch(r"/[A-Za-z0-9_./-]+", url.path) is not None
-                 and ".." not in url.path.split("/") and _cisco_wheel(filename, version))
+        valid = pypi_path and _cisco_wheel(filename, version)
     if not valid:
         raise ValueError("untrusted-wheel-url")
 
@@ -129,6 +131,37 @@ def _stable(release: dict) -> str:
     return match[1]
 
 
+def _nvidia_pypi_wheel(version: str):
+    """NVIDIA's README (in the pinned source) names pypi.org/project/skillspector as its
+    install channel. Return its exact wheel, or None when PyPI does not have it."""
+    try:
+        metadata = json.loads(fetch(f"https://pypi.org/pypi/skillspector/{version}/json"))
+    except OSError:  # includes HTTP 404 for a version PyPI does not have yet
+        return None
+    name = f"skillspector-{version}-py3-none-any.whl"
+    wheels = [f for f in metadata.get("urls", []) if f.get("filename") == name and not f.get("yanked")]
+    if len(wheels) != 1:
+        return None
+    return wheels[0]["url"], wheels[0].get("digests", {}).get("sha256", "")
+
+
+def _nvidia_wheel(release: dict, version: str):
+    """Prefer the GitHub release asset; fall back to NVIDIA's PyPI wheel. When both
+    exist they must be the same bytes, so neither channel can silently diverge."""
+    name = f"skillspector-{version}-py3-none-any.whl"
+    assets = [f for f in release.get("assets", []) if f.get("name") == name]
+    pypi = _nvidia_pypi_wheel(version)
+    if len(assets) == 1:
+        wheel_url = assets[0]["browser_download_url"]
+        wheel_hash = assets[0].get("digest", "").removeprefix("sha256:")
+        if pypi and HEX.fullmatch(wheel_hash) and pypi[1] != wheel_hash:
+            raise ValueError("nvidia-wheel-digest-conflict")
+        return wheel_url, wheel_hash
+    if pypi:
+        return pypi
+    raise WheelUnavailable("nvidia-wheel-unavailable")
+
+
 def _engine(name: str, repo: str, release: dict) -> dict:
     version = _stable(release)
     if name == "cisco":
@@ -138,11 +171,7 @@ def _engine(name: str, repo: str, release: dict) -> dict:
             raise WheelUnavailable("cisco-wheel-unavailable")
         wheel_url, wheel_hash = wheels[0]["url"], wheels[0]["digests"]["sha256"]
     else:
-        wheels = [f for f in release["assets"] if f["name"] == f"skillspector-{version}-py3-none-any.whl"]
-        if len(wheels) != 1:
-            raise WheelUnavailable("nvidia-wheel-unavailable")
-        wheel_url = wheels[0]["browser_download_url"]
-        wheel_hash = wheels[0].get("digest", "").removeprefix("sha256:")
+        wheel_url, wheel_hash = _nvidia_wheel(release, version)
     if not HEX.fullmatch(wheel_hash):
         raise ValueError("missing-wheel-digest")
     commit = api(f"repos/{repo}/commits/{quote(release['tag_name'], safe='')}")["sha"]
