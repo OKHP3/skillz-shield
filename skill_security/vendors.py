@@ -5,6 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -136,8 +137,14 @@ def _nvidia_pypi_wheel(version: str):
     install channel. Return its exact wheel, or None when PyPI does not have it."""
     try:
         metadata = json.loads(fetch(f"https://pypi.org/pypi/skillspector/{version}/json"))
-    except OSError:  # includes HTTP 404 for a version PyPI does not have yet
-        return None
+    except HTTPError as error:
+        # Only "not found" means PyPI lacks this version. Anything else (403, 5xx)
+        # is a failed lookup, never proof of absence: fail closed.
+        if error.code == 404:
+            return None
+        raise ValueError("nvidia-pypi-unavailable") from None
+    except OSError:  # timeouts and connection failures are failed lookups too
+        raise ValueError("nvidia-pypi-unavailable") from None
     name = f"skillspector-{version}-py3-none-any.whl"
     wheels = [f for f in metadata.get("urls", []) if f.get("filename") == name and not f.get("yanked")]
     if len(wheels) != 1:

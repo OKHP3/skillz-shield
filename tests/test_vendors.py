@@ -304,6 +304,19 @@ class NvidiaPypiChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing-wheel-digest"):
                 vendors.resolve()
 
+    def test_pypi_outage_fails_closed_instead_of_meaning_absent(self):
+        for failure in (HTTPError("https://pypi.org/pypi/skillspector/2.11.2/json", 503, "Unavailable", None, None),
+                        TimeoutError("timed out")):
+            def fetch(url, failure=failure, **kwargs):
+                if url.startswith("https://pypi.org/pypi/skillspector/"):
+                    raise failure
+                return source_fetch(url, **kwargs)
+            for api in (api_fixture, self._no_github_wheel):
+                with self.subTest(failure=type(failure).__name__, github_wheel=api is api_fixture), \
+                        patch.object(vendors, "api", side_effect=api), patch.object(vendors, "fetch", side_effect=fetch):
+                    with self.assertRaisesRegex(ValueError, "nvidia-pypi-unavailable"):
+                        vendors.resolve()
+
     def test_only_the_exact_skillspector_wheel_is_accepted_from_pypi(self):
         good = repin(copy.deepcopy(pins_fixture()))
         good["engines"]["nvidia"]["wheel_url"] = PYPI_NVIDIA_URL
