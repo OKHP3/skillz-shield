@@ -78,6 +78,17 @@ The smoke test requires environments installed by `resolve` and `install` first;
 see [CONTRIBUTING.md](CONTRIBUTING.md). Do not describe contract tests alone as
 proof that current vendor releases or the complete Skillz inventory pass.
 
+## Automation that writes to main
+
+`vendor-sync.yml`, `technology-freshness.yml` (runtimes job) and
+`update-merger.yml` are the only workflows with write permissions. They never run
+vendor code in a job that can write, and they only land changes whose contract,
+real-engine and site checks passed on the exact commit. Keep it that way. Respect
+the `hold` and `update-blocked` labels, and do not hand-edit
+`docs/technology/vendor-baseline.json`; it is written only from a verified run.
+The scanner Python minor lives in `skill_security/vendors.py` (`SCANNER_PYTHON`)
+and `action.yml`; `scripts/runtime_policy.py` changes both together.
+
 ## Release and handoff
 
 Update [CHANGELOG.md](CHANGELOG.md) for material changes. Keep existing release

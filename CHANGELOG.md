@@ -5,6 +5,24 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Add six-hourly vendor sync. It resolves the newest official Cisco Skill
+  Scanner and NVIDIA SkillSpector stable releases, proves them with the full
+  real-engine gate (now a reusable workflow), and records the verified versions
+  in `docs/technology/vendor-baseline.json` on `main`. Releases that cannot be
+  adopted yet are reported as held back and open an attention issue.
+- Add a mainstream runtime policy: scanner Python moves to the newest minor
+  that has been GA for 180 days and that every vendor accepts, site CI tracks
+  the newest Node.js LTS line, and uv follows stable releases after a 7-day
+  cooldown. The daily technology-freshness workflow proposes these as a PR.
+- Move the scanner runtime from Python 3.13 to 3.14 under that policy. One
+  `SCANNER_PYTHON` constant now drives resolution, wheel selection and install,
+  with a contract test keeping `action.yml` in step.
+- Add an update merger that lands Dependabot and automation PRs only when the
+  contract, real-engine and site checks pass on the exact head commit. Dependabot
+  now proposes daily with a 7-day cooldown (14 days for majors).
+- The weekly audit is now a daily report and reads the verified vendor baseline
+  as well as the historical evidence snapshot.
+
 - When a vendor's latest stable release has no published, digest-verified wheel
   yet, `resolve` pins the newest of the five preceding stable releases that has
   one, instead of failing every scan. Pre-releases, drafts and malformed tags are

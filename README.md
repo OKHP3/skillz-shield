@@ -160,22 +160,28 @@ safe, useful, mature, or ready for production.**
 
 ## How updates arrive
 
-See the [technology inventory and update plan](docs/TECHNOLOGY-STACK.md) for
-declared versions, current stable release comparisons, and the weekly advisory
-freshness workflow alongside Dependabot's dependency-update pull requests.
+Shield keeps itself current on three tracks, all automatic and all gated by the
+real engines. Nothing merges on a version number alone.
 
-The Shield control code stays pinned to a reviewed commit. On each actual scan,
-it resolves official stable scanner releases to immutable source commits,
-SHA-256-verified wheels, and vendor dependency locks. Compatible new releases
-are adopted automatically; a changed or incomplete report contract fails visibly.
-There is no vendor fork or copied rule collection to synchronize.
+| Track | Cadence | What happens |
+|---|---|---|
+| Cisco and NVIDIA scanners | Every 6 hours ([vendor-sync](.github/workflows/vendor-sync.yml)) | Resolves the newest official stable releases, runs the full real-engine gate, then records the verified versions in [vendor-baseline.json](docs/technology/vendor-baseline.json) on `main`. A release that can't be adopted (for example, published without a verified wheel) is held back, the last verified release keeps working, and an issue opens. |
+| Python, Node.js LTS and uv | Daily ([technology-freshness](.github/workflows/technology-freshness.yml)) | Moves each runtime to the newest mainstream supported release: a Python minor at least 180 days GA that every vendor accepts, the newest Node.js LTS line, and uv after a 7-day cooldown. The change opens as a PR. |
+| npm packages and pinned Actions | Daily (Dependabot, 7-day cooldown, 14 for majors) | Grouped compatible updates and separate majors open as PRs. |
 
-The Skillz consumer polls hourly. A new toolchain fingerprint prompts a full
-skill rescan, and a weekly refresh rechecks vulnerability data. A terminal report
-is cached as **attempted, not passed**, avoiding repeated full scans every hour.
-Manual runs always rescan. GitHub schedules are best effort: incorporation occurs
-at the next run, not immediately when a vendor publishes. Unreleased upstream
-branch edits are not installed.
+The [update merger](.github/workflows/update-merger.yml) lands Dependabot and
+automation PRs only after the contract suite, the real-engine smoke and the site
+build have all passed on the PR's exact head commit. Failures are labeled
+`update-blocked` and left for a person; the `hold` label keeps any PR out.
+
+On each real scan the action still resolves the newest adoptable stable releases
+to immutable source commits, SHA-256-verified wheels, and vendor dependency
+locks, so a new scanner release reaches consumers on their next run, usually
+before the baseline even records it. There is no vendor fork or copied rule
+collection to synchronize. The Skillz consumer follows verified Shield commits
+on its own schedule and polls hourly, rescanning when the toolchain fingerprint
+changes. See the [technology inventory and update plan](docs/TECHNOLOGY-STACK.md)
+for every declared technology and its current comparison.
 
 ## Repository guide
 
@@ -186,8 +192,9 @@ branch edits are not installed.
 | [skill_security/](skill_security/) | Inventory, staging, vendor resolution, report adapters, and process supervision |
 | [tests/](tests/) | Contract tests and inert live-scanner smoke fixtures |
 | [site/](site/) | Standalone Vite, React, TypeScript, and Tailwind public interface |
-| [scripts/](scripts/) | Public evidence snapshot generation |
+| [scripts/](scripts/) | Public evidence snapshots, vendor baseline recording, runtime policy, update merger |
 | [.github/workflows/verify.yml](.github/workflows/verify.yml) | Adapter verification and real-engine smoke checks |
+| [.github/workflows/vendor-sync.yml](.github/workflows/vendor-sync.yml) | Six-hourly scanner release verification and baseline recording |
 | [Architecture](docs/ARCHITECTURE.md) | Scope rules, trust boundaries, action contract, and report flow |
 | [Roadmap](docs/ROADMAP.md) | Web companion scope and follow-up opportunities |
 | [Contributing](CONTRIBUTING.md) | Development and validation commands |
