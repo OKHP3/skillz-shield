@@ -1,0 +1,111 @@
+name: Vendor sync
+
+# Every six hours: resolve the newest official Cisco and NVIDIA stable releases,
+# prove them with the real-engine gate, and record the verified baseline on main.
+# A new upstream release is therefore verified and recorded well inside 24 hours.
+# Scanner execution stays in the read-only verify job; the record job never runs
+# vendor code and only commits a baseline the same run has already verified.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: vendor-sync
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+
+  record:
+    name: Record verified vendor baseline
+    needs: verify
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Retrieve the pins this run verified
+        if: needs.verify.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-smoke-evidence
+          path: ${{ runner.temp }}/verified
+
+      - name: Compare with the committed baseline
+        id: record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.verify.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUT: ${{ runner.temp }}/vendor-sync
+          PINS: ${{ runner.temp }}/verified/pins.json
+        run: |
+          python -I scripts/vendor_sync.py --pins "$PINS" --result "$RESULT" --run-url "$RUN_URL" --output-dir "$OUT"
+          cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Advance main to the verified baseline
+        if: steps.record.outputs.changed == 'true' && needs.verify.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/vendor-sync
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AUTOMERGE: ${{ vars.VENDOR_SYNC_AUTOMERGE || 'true' }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="automation/vendor-sync-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add docs/technology/vendor-baseline.json
+          git commit -m "$(cat "$OUT/commit-title.txt")" -m "Verified end to end by $RUN_URL"
+          git push origin "$branch"
+          if gh pr create --base main --head "$branch" --title "$(cat "$OUT/commit-title.txt")" --body-file "$OUT/summary.md"; then
+            if [ "$AUTOMERGE" != 'false' ]; then
+              gh pr merge "$branch" --squash --delete-branch
+            fi
+          elif [ "$AUTOMERGE" != 'false' ]; then
+            echo '::warning::Actions may not open pull requests here; pushing the verified baseline straight to main.'
+            git push origin "HEAD:main"
+            git push origin --delete "$branch"
+          fi
+          # Re-run the real-engine gate on the new main head so consumers can adopt it.
+          if [ "$AUTOMERGE" != 'false' ]; then
+            gh workflow run verify.yml --ref main
+          fi
+
+      - name: Open, update, or close the attention issue
+        if: always() && steps.record.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/vendor-sync
+          ATTENTION: ${{ steps.record.outputs.attention || 'true' }}
+          CHANGED: ${{ steps.record.outputs.changed || 'false' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='Vendor sync needs attention'
+          [ -f "$OUT/summary.md" ] || printf 'Vendor sync could not compare releases.\n\nRun: %s\n' "$RUN_URL" > "$OUT/summary.md"
+          existing="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          if [ "$ATTENTION" = 'true' ]; then
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --body-file "$OUT/summary.md"
+            elif [ "$CHANGED" = 'true' ]; then
+              gh issue comment "$existing" --body-file "$OUT/summary.md"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Both engines are current and verified. Closed by $RUN_URL"
+          fi
