@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "verified_at": "2026-12-09T05:57:12+00:00",
-  "verified_by": "https://github.com/OKHP3/skillz-shield/actions/runs/48239631583",
+  "verified_at": "2026-12-16T08:43:50+00:00",
+  "verified_by": "https://github.com/OKHP3/skillz-shield/actions/runs/49755937571",
   "engines": {
     "cisco": {
       "repository": "cisco-ai-defense/skill-scanner",
@@ -14,23 +14,23 @@
     },
     "nvidia": {
       "repository": "NVIDIA/SkillSpector",
-      "version": "2.13.8",
-      "source_sha": "d695bf06922eabf07ba2c4bc0c91d4af932c512a",
-      "wheel_url": "https://github.com/NVIDIA/SkillSpector/releases/download/v2.13.8/skillspector-2.13.8-py3-none-any.whl",
-      "wheel_sha256": "ad3e91a23830434d798cba46d3cf7b431990f64e6b7397939713305e55da1332",
-      "lock_sha256": "e41ed8e380d4e2bb83e92dc451a5f42c29798947c6cd11b1e68aa80a3b0ea664",
-      "project_sha256": "07cf203ad605d47943a6821d04c973b83585a247a66144e4685ea611426adcb2"
+      "version": "2.14.0",
+      "source_sha": "507556b02a3025923859f9e6bc3b539d46ef8c4e",
+      "wheel_url": "https://github.com/NVIDIA/SkillSpector/releases/download/v2.14.0/skillspector-2.14.0-py3-none-any.whl",
+      "wheel_sha256": "c3e5b68d1094562676cfaf2b12c15935cac06f7b9e9916498cec6b61419109af",
+      "lock_sha256": "2f214c708d625b44044722e9c5093c963cadf822e703e72ec27804b0f7f01f52",
+      "project_sha256": "874fcf4f690b26b69f785ef6d0778025be836b7ea1c4b0cb75a61308c8f4a5f0"
     }
   },
-  "fingerprint": "aa18fc45d2abf9f908ebfaa3909c251bd234dae2bf85046d5f90e06c06ad4777",
+  "fingerprint": "8bc10974f47dbe85396ee66689ce7636c440be822f9be87eb9708e70386ffff3",
   "upstream": {
     "cisco": {
       "latest_stable": "2.3.3",
       "held_back": false
     },
     "nvidia": {
-      "latest_stable": "2.13.9",
-      "held_back": true
+      "latest_stable": "2.14.0",
+      "held_back": false
     }
   }
 }
