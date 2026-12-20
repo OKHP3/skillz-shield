@@ -184,7 +184,7 @@ real engines. Nothing merges on a version number alone.
 
 | Track | Cadence | What happens |
 |---|---|---|
-| Cisco and NVIDIA scanners | Every 6 hours ([vendor-sync](.github/workflows/vendor-sync.yml)) | Resolves the newest official stable releases, runs the full real-engine gate, then records the verified versions in [vendor-baseline.json](docs/technology/vendor-baseline.json) on `main`. A release that can't be adopted (for example, published without a verified wheel) is held back, the last verified release keeps working, and an issue opens. |
+| Cisco and NVIDIA scanners | Every 6 hours ([vendor-sync](.github/workflows/vendor-sync.yml)) | Resolves the newest official stable releases, runs the real-engine gate and proposes a [baseline](docs/technology/vendor-baseline.json) PR. An issue flags releases held back for missing verified wheels. |
 | Python, Node.js LTS and uv | Daily ([technology-freshness](.github/workflows/technology-freshness.yml)) | Moves each runtime to the newest mainstream supported release: a Python minor at least 180 days GA that every vendor accepts, the newest Node.js LTS line, and uv after a 7-day cooldown. The change opens as a PR. |
 | npm packages and pinned Actions | Daily (Dependabot, 7-day cooldown, 14 for majors) | Grouped compatible updates and separate majors open as PRs. |
 
@@ -192,6 +192,12 @@ The [update merger](.github/workflows/update-merger.yml) lands Dependabot and
 automation PRs only after the contract suite, the real-engine smoke and the site
 build have all passed on the PR's exact head commit. Failures are labeled
 `update-blocked` and left for a person; the `hold` label keeps any PR out.
+
+Vendor sync keeps one proposal per committed baseline. If GitHub denies PR
+creation, review the retained `automation/vendor-sync-*` branch and open its PR
+against `main`. The update merger requests missing checks. Verify the exact head
+before merging. Set `VENDOR_SYNC_AUTOMERGE=false` to create drafts and pause
+automatic merging of existing vendor proposals.
 
 On each real scan the action still resolves the newest adoptable stable releases
 to immutable source commits, SHA-256-verified wheels, and vendor dependency

@@ -5,6 +5,10 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Route vendor baseline changes through checked pull requests. Preserve the
+  proposal branch if GitHub denies creation and honor the vendor pause during
+  later merge runs.
+
 - Accept NVIDIA's `complete_with_caveats` status when every ledger exception is
   a non-fatal `reference_missing` row and every other coverage gate passes. This
   matches SkillSpector's own definition: a referenced file the package does not

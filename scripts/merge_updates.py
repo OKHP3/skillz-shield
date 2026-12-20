@@ -47,6 +47,9 @@ def checks(repo: str, sha: str) -> dict:
 
 def decide(pr: dict, state: dict) -> str:
     labels = {label["name"] for label in pr.get("labels", [])}
+    if (pr.get("head", {}).get("ref", "").startswith("automation/vendor-sync-")
+            and os.environ.get("VENDOR_SYNC_AUTOMERGE") == "false"):
+        return "skip"
     if pr.get("draft") or labels & {"hold", "update-blocked"}:
         # update-blocked stays a stop until a person removes the label.
         return "skip"
