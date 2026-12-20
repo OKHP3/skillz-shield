@@ -1,8 +1,7 @@
 name: Vendor sync
 
 # Every six hours: resolve the newest official Cisco and NVIDIA stable releases,
-# prove them with the real-engine gate, and record the verified baseline on main.
-# A new upstream release is therefore verified and recorded well inside 24 hours.
+# prove them with the real-engine gate, and propose the verified baseline by PR.
 # Scanner execution stays in the read-only verify job; the record job never runs
 # vendor code and only commits a baseline the same run has already verified.
 
@@ -57,42 +56,25 @@ jobs:
           python -I scripts/vendor_sync.py --pins "$PINS" --result "$RESULT" --run-url "$RUN_URL" --output-dir "$OUT"
           cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Re-test the commit that will land
+      - name: Test the generated baseline before proposing it
         if: steps.record.outputs.changed == 'true' && needs.verify.result == 'success'
         run: |
           python -m unittest discover -s tests
           python -m unittest discover -s scripts/tests
           python -I -c "import json; json.load(open('docs/technology/vendor-baseline.json', encoding='utf-8'))"
 
-      - name: Advance main to the verified baseline
+      - name: Propose the baseline for checked integration
+        id: proposal
         if: steps.record.outputs.changed == 'true' && needs.verify.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           OUT: ${{ runner.temp }}/vendor-sync
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          AUTOMERGE: ${{ vars.VENDOR_SYNC_AUTOMERGE || 'true' }}
+          VENDOR_SYNC_AUTOMERGE: ${{ vars.VENDOR_SYNC_AUTOMERGE || 'true' }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          branch="automation/vendor-sync-${GITHUB_RUN_ID}"
-          git switch -c "$branch"
-          git add docs/technology/vendor-baseline.json
-          git commit -m "$(cat "$OUT/commit-title.txt")" -m "Verified end to end by $RUN_URL"
-          git push origin "$branch"
-          if gh pr create --base main --head "$branch" --title "$(cat "$OUT/commit-title.txt")" --body-file "$OUT/summary.md"; then
-            if [ "$AUTOMERGE" != 'false' ]; then
-              gh pr merge "$branch" --squash --delete-branch
-            fi
-          elif [ "$AUTOMERGE" != 'false' ]; then
-            echo '::warning::Actions may not open pull requests here; pushing the verified baseline straight to main.'
-            git push origin "HEAD:main"
-            git push origin --delete "$branch"
-          fi
-          # Re-run the real-engine gate on the new main head so consumers can adopt it.
-          if [ "$AUTOMERGE" != 'false' ]; then
-            gh workflow run verify.yml --ref main
-          fi
+          python -I scripts/propose_vendor.py
 
       - name: Open, update, or close the attention issue
         if: always() && steps.record.outcome != 'skipped'
@@ -101,6 +83,7 @@ jobs:
           OUT: ${{ runner.temp }}/vendor-sync
           ATTENTION: ${{ steps.record.outputs.attention || 'true' }}
           CHANGED: ${{ steps.record.outputs.changed || 'false' }}
+          CREATED: ${{ steps.proposal.outputs.created || 'false' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -110,9 +93,9 @@ jobs:
           if [ "$ATTENTION" = 'true' ]; then
             if [ -z "$existing" ]; then
               gh issue create --title "$title" --body-file "$OUT/summary.md"
-            elif [ "$CHANGED" = 'true' ]; then
+            elif [ "$CREATED" = 'true' ]; then
               gh issue comment "$existing" --body-file "$OUT/summary.md"
             fi
-          elif [ -n "$existing" ]; then
+          elif [ "$CHANGED" = 'false' ] && [ -n "$existing" ]; then
             gh issue close "$existing" --comment "Both engines are current and verified. Closed by $RUN_URL"
           fi

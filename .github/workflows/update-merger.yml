@@ -36,5 +36,6 @@ jobs:
           persist-credentials: false
       - name: Merge validated update PRs
         env:
+          VENDOR_SYNC_AUTOMERGE: ${{ vars.VENDOR_SYNC_AUTOMERGE || 'true' }}
           GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
         run: python -I scripts/merge_updates.py
