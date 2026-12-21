@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "verified_at": "2026-12-16T08:43:50+00:00",
-  "verified_by": "https://github.com/OKHP3/skillz-shield/actions/runs/49755937571",
+  "verified_at": "2026-12-21T15:49:26+00:00",
+  "verified_by": "https://github.com/OKHP3/skillz-shield/actions/runs/50837917517",
   "engines": {
     "cisco": {
       "repository": "cisco-ai-defense/skill-scanner",
-      "version": "2.3.3",
-      "source_sha": "88da640e39d8620b49b31c36e2e45ad3ad8e9d08",
-      "wheel_url": "https://files.pythonhosted.org/packages/3a/7d/838fc81349206b34ff2c8a83498a6b74e181f153729e5bd2173301f5afe5/cisco_ai_skill_scanner-2.3.3-cp311.cp312.cp313.cp314-none-manylinux_2_17_x86_64.whl",
-      "wheel_sha256": "b4941d549e0dcbebdce5d5913a785aac356f9a1de3004207a19409c3fe1b5db0",
-      "lock_sha256": "5cde55f104b44b0e72e99e76f5facd1709f77754f32f3ca37cd47f7486c84f5b",
+      "version": "2.3.4",
+      "source_sha": "737309ac2981a3e6a33f917273a65883b6da7041",
+      "wheel_url": "https://files.pythonhosted.org/packages/92/3d/2bf1b469fee1ef5db6620f89499ec767d816ee9dde6836173ce4a6bf03e6/cisco_ai_skill_scanner-2.3.4-cp311.cp312.cp313.cp314-none-manylinux_2_17_x86_64.whl",
+      "wheel_sha256": "9739d368fe5b4edd7baabc24d92568ae084502a3eeae17e3a20a947fd6818a37",
+      "lock_sha256": "45a471f0dc444f64e8d864e44409a242c7d34330e57ba5abc9d37da27fd91132",
       "project_sha256": "4dae63620aa57dffabcfcb4bea6e95fe5955646ee009177c47df7cb9156e729b"
     },
     "nvidia": {
@@ -22,10 +22,10 @@
       "project_sha256": "874fcf4f690b26b69f785ef6d0778025be836b7ea1c4b0cb75a61308c8f4a5f0"
     }
   },
-  "fingerprint": "8bc10974f47dbe85396ee66689ce7636c440be822f9be87eb9708e70386ffff3",
+  "fingerprint": "b7ec96af5482275ee902fc0cb007ee1c5135bfc456d2c100e08a73ac8e703204",
   "upstream": {
     "cisco": {
-      "latest_stable": "2.3.3",
+      "latest_stable": "2.3.4",
       "held_back": false
     },
     "nvidia": {
