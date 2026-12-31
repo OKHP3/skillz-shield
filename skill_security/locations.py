@@ -90,7 +90,7 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
     source path and reference line. Never retain reference targets or messages.
     Reason codes must already exist in the normalized allowlisted counters.
     """
-    output = {"locations": [], "unavailable": 0, "truncated": False}
+    output = {"locations": [], "files_without_lines": [], "unavailable": 0, "truncated": False}
     coverage = normalized.get("coverage", {})
     if not coverage.get("package_path_bound"):
         return output
@@ -102,6 +102,7 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
         return output
     reasons = set(coverage.get("ledger_reason_counts", {})) - {"unknown"}
     seen = {}
+    file_counts = {}
     for row in rows[:_LIMIT]:
         if not isinstance(row, dict):
             output["unavailable"] += 1
@@ -122,9 +123,14 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
             analyzers = names
         item = files.get(path.replace("\\", "/")) if isinstance(path, str) else None
         if (not isinstance(reason, str) or reason not in reasons or item is None
-                or type(line) is not int or not 1 <= line <= item[1]
                 or any(row.get(key) for key in ("source_identity", "source_digest", "source_url", "transitive_depth"))):
             output["unavailable"] += 1
+            continue
+        if type(line) is not int or not 1 <= line <= item[1]:
+            output["unavailable"] += 1
+            if line is None and not row.get("source_uri"):
+                key = (reason, item[0])
+                file_counts[key] = file_counts.get(key, 0) + 1
             continue
         key = (reason, item[0], line)
         if key in seen:
@@ -138,5 +144,9 @@ def coverage_diagnostics(report: dict, normalized: dict, files: dict) -> dict:
             counts = location.setdefault("analyzers", {})
             for name in analyzers:
                 counts[name] = counts.get(name, 0) + 1
+    output["files_without_lines"] = [
+        {"reason_code": reason, "file": file, "occurrences": count}
+        for (reason, file), count in file_counts.items()
+    ]
     output["truncated"] = len(rows) > _LIMIT
     return output
