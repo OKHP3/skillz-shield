@@ -78,6 +78,24 @@ class LocationTests(unittest.TestCase):
         self.assertNotIn("PRIVATE-SENTINEL", json.dumps(output))
         self.assertEqual(self.normalized, before)
 
+    def test_ledger_known_file_without_line_stays_unavailable_for_line_review(self):
+        reason = "obfuscated_instruction_text"
+        self.normalized["coverage"]["ledger_reason_counts"] = {reason: 7}
+        row = {"reason_code": reason, "path": "SKILL.md", "start_line": None,
+               "message": "PRIVATE-SENTINEL", "target_path": "PRIVATE-SENTINEL"}
+        report = {"analysis_completeness": {"ledger_exceptions": [
+            row, row, dict(row, start_line=0), dict(row, start_line=True),
+            dict(row, path="unbundled.md"), dict(row, source_uri="PRIVATE-SENTINEL"),
+            dict(row, transitive_depth=1),
+        ]}}
+        output = locations.coverage_diagnostics(report, self.normalized, self.files)
+        self.assertEqual(output["locations"], [])
+        self.assertEqual(output["unavailable"], 7)
+        self.assertEqual(output["files_without_lines"], [
+            {"reason_code": reason, "file": "SKILL.md", "occurrences": 2},
+        ])
+        self.assertNotIn("PRIVATE-SENTINEL", json.dumps(output))
+
     def test_parse_limit_takes_parser_line_and_allowlisted_analyzers_only(self):
         self.normalized["coverage"]["ledger_reason_counts"] = {"static_parse_limit": 2}
         row = {"reason_code": "static_parse_limit", "path": "SKILL.md", "start_line": None,

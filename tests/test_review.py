@@ -165,6 +165,16 @@ class ExactReviewTests(unittest.TestCase):
         report, ledger = self.parse_limited()
         self.assertEqual(self.decision(report=report, ledger=ledger), "reviewed-limitation")
 
+    def test_file_without_line_cannot_stand_in_for_a_coverage_location(self):
+        report, ledger = self.parse_limited()
+        diagnostics = report["packages"][0]["engines"][1]["coverage_diagnostics"]
+        location = diagnostics["locations"].pop()
+        diagnostics["files_without_lines"] = [
+            {key: location[key] for key in ("reason_code", "file", "occurrences")},
+        ]
+        diagnostics["unavailable"] = 1
+        self.assertEqual(self.decision(report=report, ledger=ledger), "review-required")
+
     def test_parse_limit_with_other_incomplete_work_cannot_be_reviewed(self):
         changes = [
             lambda c, l: c["analyzer_details"][1].update(partial=2),

@@ -88,11 +88,12 @@ evidence that a finding is false. The public site still consumes only aggregate
 allowlisted fields.
 
 NVIDIA results also include `coverage_diagnostics` with the same identity and
-line bounds. Each record contains only an already-allowlisted ledger reason and
-its known source file/line, never a missing reference target or ledger prose.
-Unavailable and truncated origins remain explicit. This enables review of
-example references versus missing bundled inputs without treating either as
-complete analysis or adding a suppression mechanism.
+line bounds. Records identify the allowlisted ledger reason and its known
+bundled source file and line. When the vendor identifies a bundled file but
+provides no line, `files_without_lines` records the reason, relative file and
+occurrence count. Those occurrences still contribute to `unavailable` and
+remain ineligible for line-level review. Reports omit reference targets and
+ledger prose.
 
 Selected packages must use portable regular-file paths. Symlinks, submodules,
 unsafe paths, oversized files, and packages exceeding resource limits cannot

@@ -5,6 +5,9 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Retain known bundled filenames for NVIDIA coverage exceptions that lack a
+  line number. These entries still count as unavailable for line-level review.
+
 - Route vendor baseline changes through checked pull requests. Preserve the
   proposal branch if GitHub denies creation and honor the vendor pause during
   later merge runs.
