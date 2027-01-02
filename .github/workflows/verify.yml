@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - .gitattributes
       - action.yml
       - entrypoint.py
       - skill_security/**
@@ -11,6 +12,7 @@ on:
       - .github/workflows/verify.yml
   pull_request:
     paths:
+      - .gitattributes
       - action.yml
       - entrypoint.py
       - skill_security/**
