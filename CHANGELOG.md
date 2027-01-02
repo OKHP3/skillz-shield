@@ -5,6 +5,10 @@ pins; release tags identify reviewed milestones and are not moved.
 
 ## Unreleased
 
+- Check text files out with LF on every computer, so a Windows clone holds the
+  same bytes as the repository. A test checks the rule. No stored file changes,
+  and scans still read bytes from the selected Git tree.
+
 - Retain known bundled filenames for NVIDIA coverage exceptions that lack a
   line number. These entries still count as unavailable for line-level review.
 
